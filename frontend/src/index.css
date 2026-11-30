@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+/* Tokens de marca personalizables por tienda cliente */
+@theme {
+  --color-brand-primary: #0f172a;
+  --color-brand-accent: #2563eb;
+  --color-brand-surface: #f8fafc;
+}
