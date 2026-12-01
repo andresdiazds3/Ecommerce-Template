@@ -6,7 +6,7 @@ import {
 } from './crypto.js';
 
 describe('crypto utils', () => {
-  it('hashToken genera un SHA-256 determinístico de 64 caracteres distinto del texto plano', () => {
+  it('hashToken genera un hash scrypt determinístico de 64 caracteres distinto del texto plano', () => {
     const raw = 'mi-token-secreto';
     const h1 = hashToken(raw);
     const h2 = hashToken(raw);

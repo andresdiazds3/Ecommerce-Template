@@ -2,14 +2,11 @@ import crypto from 'node:crypto';
 import { env } from '../../config/env.js';
 
 /**
- * Genera un digest HMAC-SHA256 con clave de servidor para almacenar tokens
- * temporales (OTP y enlaces de recuperación) sin texto plano en PostgreSQL.
+ * Deriva un hash criptográfico determinístico con `scrypt` (KDF resistente a fuerza bruta)
+ * para almacenar tokens temporales (OTP y enlaces de recuperación) sin texto plano en PostgreSQL.
  */
 export function hashToken(rawValue: string): string {
-  return crypto
-    .createHmac('sha256', env.JWT_SECRET)
-    .update(rawValue)
-    .digest('hex');
+  return crypto.scryptSync(rawValue, env.JWT_SECRET, 32).toString('hex');
 }
 
 /** Genera un código numérico criptográficamente seguro de N dígitos (por defecto 6). */
