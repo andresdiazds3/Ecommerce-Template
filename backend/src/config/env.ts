@@ -9,7 +9,9 @@ import { z } from 'zod';
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
+  // Orígenes permitidos en CORS y URL pública del escaparate (para enlaces de correo)
   CORS_ORIGIN: z.string().min(1, 'CORS_ORIGIN es obligatorio'),
+  FRONTEND_URL: z.string().url().default('http://localhost:5173'),
 
   // Base de datos y seguridad base
   DATABASE_URL: z.string().min(1, 'DATABASE_URL es obligatorio'),

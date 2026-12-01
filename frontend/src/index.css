@@ -1,8 +1,21 @@
+@import "@astryxdesign/core/astryx.css";
+@import "@astryxdesign/theme-neutral/theme.css";
+@import "@astryxdesign/theme-neutral/fonts.css";
 @import "tailwindcss";
 
-/* Tokens de marca personalizables por tienda cliente */
+/* Identidad visual Horizon sobre tokens Astryx Neutral */
 @theme {
-  --color-brand-primary: #0f172a;
+  --color-brand-primary: #000000;
   --color-brand-accent: #2563eb;
-  --color-brand-surface: #f8fafc;
+  --color-brand-surface: #fafafa;
+}
+
+:root {
+  --horizon-black: #000000;
+  --horizon-accent: #2563eb;
+}
+
+[data-astryx-theme] {
+  --color-accent: #09090b;
+  --color-accent-hover: #27272a;
 }

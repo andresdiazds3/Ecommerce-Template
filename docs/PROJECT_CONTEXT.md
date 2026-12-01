@@ -1,0 +1,60 @@
+# Horizon Commerce Core — Contexto y Progreso del Proyecto
+
+- **Código interno:** `HZ-EC-2026-001` (Project Charter) / `HZ-EC-2026-002` (SRS & Backlog)
+- **Inicio:** 30 de noviembre de 2026 — **Meta MVP:** 14 días calendario (4 Sprints, 25 HUs, 72 SP, 103 h)
+- **Infraestructura local:** PostgreSQL 16 en Docker (`127.0.0.1:5433 -> 5432`), API Express (`:4000`), Frontend Vite (`:5173`).
+
+---
+
+## Decisiones de Alcance Congeladas
+1. **Frontend por comercio:** Se construye una tienda de referencia completa (incluyendo `/nosotros` — *Nuestra Historia*) reutilizando el 100% del backend por cliente y personalizando el frontend por marca.
+2. **Descuentos simples:** Porcentaje (1–99%) o precio promocional directo por producto con interruptor `isOnSale` en 1 clic. Sin cupones complejos en MVP.
+3. **Guest Checkout + `Mis Pedidos`:** Se puede comprar sin cuenta. Al registrarse y verificar el correo (OTP/enlace 15 min), se vinculan automáticamente las compras previas con ese `customerEmail` (lowercase).
+4. **Doble embudo de pago:**
+   - **Mercado Pago Checkout Pro:** Pago online + Webhook HMAC-SHA256 + idempotencia + fallback `PAID_OUT_OF_STOCK`.
+   - **Transferencia Bancaria + WhatsApp:** Orden `PENDING_TRANSFER` con reserva atómica de stock y botón en admin `https://wa.me/{tel}?text={mensaje}` (< 5 s).
+5. **Gobernanza Admin:** Primer `ADMIN` vía `prisma/seed.ts`. Creación/desactivación posterior solo por otro `ADMIN` autenticado (impidiendo desactivar el último admin activo).
+6. **Correos acotados:** Solo verificación de correo, recuperación de contraseña y confirmación de compra **únicamente al comprador** (vía `IEmailProvider`).
+
+---
+
+## Estado del Backlog (4 Sprints)
+
+### Sprint 1 (30 Nov – 02 Dic | Días 1–3)
+- [x] **HU-01** *(D1)* — Monorepo/estructura `backend` y `frontend`, validación `.env` con Zod, `GET /health`, CI/Dependabot.
+- [x] **HU-02** *(D1)* — Esquema PostgreSQL 16 con Prisma 7 (9 entidades en COP), `CHECK (stock >= 0)`, Docker y `seed.ts`.
+- [x] **HU-03** *(D2)* — Autenticación JWT por roles (`CUSTOMER`/`ADMIN`), registro público solo `CUSTOMER`, verificación de correo OTP (15 min) y middlewares RBAC + pantallas Auth.
+- [x] **HU-04** *(D2)* — Recuperación segura de contraseña (`forgot-password` anti-enumeración, `reset-password` token 30 min hasheado un solo uso) + UI Forgot/Reset.
+- [ ] **HU-05** *(D3)* — Creación y gestión exclusiva de usuarios `ADMIN` (`/api/admin/users` + `AdminUsersPage`).
+- [ ] **HU-06** *(D3)* — CRUD administrativo de categorías (`/api/admin/categories` + `AdminCategoriesPage`).
+
+### Sprint 2 (03 Dic – 06 Dic | Días 4–7)
+- [ ] **HU-07** *(D4)* — CRUD de productos, variantes (`color`/`size`/`label`/`sku`) e inventario.
+- [ ] **HU-08** *(D4)* — Descuentos simples por producto + `calculateEffectivePrice()`.
+- [ ] **HU-09** *(D5)* — Subida y borrado de imágenes en Cloudflare R2 (`IStorageProvider`).
+- [ ] **HU-10** *(D5–D6)* — Escaparate público responsive, filtros y buscador.
+- [ ] **HU-11** *(D6)* — Detalle de producto con galería y selector de variantes.
+- [ ] **HU-12** *(D6)* — Apartado institucional `/nosotros` (*Nuestra Historia*).
+- [ ] **HU-13** *(D7)* — Carrito persistente (Zustand + `localStorage`) con descuentos y envío.
+- [ ] **HU-14** *(D7)* — Portal `Mis Pedidos` con vinculación automática de compras de invitado.
+
+### Sprint 3 (07 Dic – 10 Dic | Días 8–11)
+- [ ] **HU-15** *(D8)* — Checkout server-side y preferencia Mercado Pago Checkout Pro.
+- [ ] **HU-16** *(D8–D9)* — Webhooks Mercado Pago con HMAC-SHA256 (`timingSafeEqual`) e idempotencia.
+- [ ] **HU-17** *(D9–D10)* — Descuento atómico de stock y alerta `PAID_OUT_OF_STOCK`.
+- [ ] **HU-18** *(D10)* — Pantallas de resultado post-checkout (Success/Pending/Failure) sin mutar DB.
+- [ ] **HU-19** *(D10–D11)* — Checkout por transferencia bancaria con WhatsApp (`+57`) y reserva de stock.
+- [ ] **HU-20** *(D11)* — Panel admin de gestión y filtrado de pedidos.
+- [ ] **HU-21** *(D11)* — Botón `Contactar por WhatsApp` en 1 clic con mensaje dinámico.
+
+### Sprint 4 (11 Dic – 13 Dic | Días 12–14)
+- [ ] **HU-22** *(D12)* — Aprobación de transferencias, ciclo logístico, correo al comprador y restauración atómica al cancelar.
+- [ ] **HU-23** *(D12–D13)* — Despliegue Fase 1 (Cloudflare Pages + R2 + `api.dominio.com` DNS).
+- [ ] **HU-24** *(D13)* — Backups diarios cifrados en R2 (`7d/4s/3m`) y simulacro `pg_restore` < 15 min.
+- [ ] **HU-25** *(D14)* — Monitoreo 24/7 (`/health` cada 3 min), SEO técnico y certificación E2E.
+
+---
+
+## Requerimientos de Referencia Rápida
+- **RF-01..RF-21:** Identidad (`RF-01`), Catálogo/Detalle (`RF-02..03`), Descuentos (`RF-04, RF-18`), Carrito (`RF-05`), Auth/OTP/Reset/Mis Pedidos (`RF-06..09`), Checkout server-side/MP/Webhooks/Out-of-stock (`RF-10..13`), Transferencia/WhatsApp (`RF-14..15`), Admin/R2/Pedidos (`RF-16..20`), Correos acotados (`RF-21`).
+- **RNF-01..RNF-09:** LCP < 2s (`RNF-01`), RBAC/Seguridad (`RNF-02`), ACID PostgreSQL (`RNF-03`), Backups R2 (`RNF-04`), Uptime 24/7 (`RNF-05`), Portabilidad Fase 1 $\rightarrow$ 2 (`RNF-06`), Prisma Migrate (`RNF-07`), Modularidad (`RNF-08`), Mobile-first 360px+ & SEO (`RNF-09`).

@@ -4,7 +4,7 @@
  */
 export const storeConfig = {
   apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:4000',
-  storeName: import.meta.env.VITE_STORE_NAME || 'Horizon Store',
+  storeName: import.meta.env.VITE_STORE_NAME || 'HORIZON',
   whatsappNumber: import.meta.env.VITE_STORE_WHATSAPP || '573000000000',
   currency: 'COP',
   locale: 'es-CO',

@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { corsOrigins, env } from './config/env.js';
+import { authRouter } from './modules/auth/auth.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import {
   errorHandler,
@@ -35,8 +36,9 @@ export function createApp() {
   // Logging HTTP según entorno
   app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
-  // Rutas base
+  // Rutas base y módulos de negocio
   app.use('/health', healthRouter);
+  app.use('/api/auth', authRouter);
 
   // Manejo de rutas inexistentes y errores centralizados
   app.use(notFoundHandler);

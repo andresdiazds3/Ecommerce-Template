@@ -55,6 +55,9 @@ jobs:
             echo "Skipping lint: eslint config not configured yet."
           fi
 
+      - name: Unit Tests
+        run: npm test
+
       - name: Build
         run: |
           if [ -f tsconfig.json ]; then
