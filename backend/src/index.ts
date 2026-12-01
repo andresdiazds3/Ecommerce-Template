@@ -5,9 +5,7 @@ import { disconnectPrisma } from './shared/db/prisma.js';
 const app = createApp();
 
 const server = app.listen(env.PORT, () => {
-  console.log(
-    `[API] Horizon Commerce Core escuchando en http://localhost:${env.PORT} (${env.NODE_ENV})`,
-  );
+  console.info('[API] Horizon Commerce Core listo y escuchando peticiones.');
 });
 
 /** Cierre limpio ante señales del sistema operativo o contenedor Docker. */

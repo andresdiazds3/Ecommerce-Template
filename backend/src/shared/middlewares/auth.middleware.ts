@@ -35,14 +35,10 @@ export async function authenticate(
 ): Promise<void> {
   try {
     const authHeader = req.headers.authorization;
-    if (!authHeader?.startsWith('Bearer ')) {
-      throw AppError.unauthorized('Token de autenticación requerido');
-    }
-
-    const token = authHeader.slice(7).trim();
-    if (!token) {
-      throw AppError.unauthorized('Token de autenticación inválido');
-    }
+    const token =
+      typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+        ? authHeader.slice(7).trim()
+        : '';
 
     const decoded = jwt.verify(token, env.JWT_SECRET, {
       algorithms: ['HS256'],

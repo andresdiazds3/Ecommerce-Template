@@ -1,8 +1,15 @@
 import crypto from 'node:crypto';
+import { env } from '../../config/env.js';
 
-/** Genera un hash SHA-256 determinístico para almacenar tokens y OTP sin texto plano en DB. */
+/**
+ * Genera un digest HMAC-SHA256 con clave de servidor para almacenar tokens
+ * temporales (OTP y enlaces de recuperación) sin texto plano en PostgreSQL.
+ */
 export function hashToken(rawValue: string): string {
-  return crypto.createHash('sha256').update(rawValue).digest('hex');
+  return crypto
+    .createHmac('sha256', env.JWT_SECRET)
+    .update(rawValue)
+    .digest('hex');
 }
 
 /** Genera un código numérico criptográficamente seguro de N dígitos (por defecto 6). */

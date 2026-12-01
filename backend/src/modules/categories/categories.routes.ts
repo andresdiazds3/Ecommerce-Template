@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../../shared/middlewares/auth.middleware.js';
+import { apiRateLimiter } from '../../shared/middlewares/rateLimit.middleware.js';
 import { requireRole } from '../../shared/middlewares/role.middleware.js';
 import { validate } from '../../shared/middlewares/validate.middleware.js';
 import { categoriesController } from './categories.container.js';
@@ -16,7 +17,7 @@ publicCategoriesRouter.get('/', categoriesController.listPublic);
 
 /** Rutas administrativas de categorías (`/api/admin/categories`). */
 const adminCategoriesRouter = Router();
-adminCategoriesRouter.use(authenticate, requireRole('ADMIN'));
+adminCategoriesRouter.use(apiRateLimiter, authenticate, requireRole('ADMIN'));
 
 adminCategoriesRouter.get('/', categoriesController.listAdmin);
 adminCategoriesRouter.post(

@@ -1,8 +1,9 @@
+import { env } from '../../../config/env.js';
 import type { IEmailProvider, OrderEmailData } from './email.interface.js';
 
 /**
- * Implementación de desarrollo que imprime los correos en consola.
- * Se reemplazará por el proveedor productivo (Resend/SMTP) en el container.
+ * Implementación de desarrollo para correos transaccionales.
+ * Nunca imprime secretos ni enlaces sensibles fuera de `development`.
  */
 export class ConsoleEmailProvider implements IEmailProvider {
   async sendVerificationOtp(
@@ -10,24 +11,27 @@ export class ConsoleEmailProvider implements IEmailProvider {
     fullName: string,
     otp: string,
   ): Promise<void> {
-    console.log(
-      `[EMAIL:VERIFY_OTP] Para: ${to} (${fullName}) | Código OTP (15 min): ${otp}`,
+    if (env.NODE_ENV !== 'development') return;
+    console.info(
+      `[EMAIL:VERIFY_OTP] Destinatario: ${to} (${fullName}) | Código OTP emitido (${otp.length} dígitos).`,
     );
   }
 
   async sendPasswordReset(
     to: string,
     fullName: string,
-    resetUrl: string,
+    _resetUrl: string,
   ): Promise<void> {
-    console.log(
-      `[EMAIL:RESET_PASSWORD] Para: ${to} (${fullName}) | Enlace (30 min): ${resetUrl}`,
+    if (env.NODE_ENV !== 'development') return;
+    console.info(
+      `[EMAIL:RESET_PASSWORD] Enlace de recuperación generado para ${to} (${fullName}).`,
     );
   }
 
   async sendOrderConfirmation(to: string, data: OrderEmailData): Promise<void> {
-    console.log(
-      `[EMAIL:ORDER_CONFIRMATION] Para: ${to} | Orden: ${data.orderNumber} | Total: $${data.total} COP`,
+    if (env.NODE_ENV !== 'development') return;
+    console.info(
+      `[EMAIL:ORDER_CONFIRMATION] Destinatario: ${to} | Orden: ${data.orderNumber} | Total: $${data.total} COP`,
     );
   }
 }
