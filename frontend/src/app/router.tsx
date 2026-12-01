@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { NotFoundPage } from '@/app/NotFoundPage';
 import { AdminRoute } from '@/app/guards/AdminRoute';
 import { ProtectedRoute } from '@/app/guards/ProtectedRoute';
+import { AdminCategoriesPage } from '@/features/admin/categories/pages/AdminCategoriesPage';
 import { AdminUsersPage } from '@/features/admin/users/pages/AdminUsersPage';
 import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
@@ -44,14 +45,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Navigate to="/admin/usuarios" replace /> },
           { path: 'usuarios', element: <AdminUsersPage /> },
-          {
-            path: 'categorias',
-            element: (
-              <div className="py-8 text-center text-sm text-zinc-600">
-                Gestión de Categorías — disponible en HU-06.
-              </div>
-            ),
-          },
+          { path: 'categorias', element: <AdminCategoriesPage /> },
           {
             path: 'productos',
             element: (

@@ -26,7 +26,7 @@
 - [x] **HU-03** *(D2)* — Autenticación JWT por roles (`CUSTOMER`/`ADMIN`), registro público solo `CUSTOMER`, verificación de correo OTP (15 min) y middlewares RBAC + pantallas Auth.
 - [x] **HU-04** *(D2)* — Recuperación segura de contraseña (`forgot-password` anti-enumeración, `reset-password` token 30 min hasheado un solo uso) + UI Forgot/Reset.
 - [x] **HU-05** *(D3)* — Creación y gestión exclusiva de usuarios `ADMIN` (`/api/admin/users` + `AdminUsersPage`).
-- [ ] **HU-06** *(D3)* — CRUD administrativo de categorías (`/api/admin/categories` + `AdminCategoriesPage`).
+- [x] **HU-06** *(D3)* — CRUD administrativo de categorías (`/api/admin/categories` + `AdminCategoriesPage`).
 
 ### Sprint 2 (03 Dic – 06 Dic | Días 4–7)
 - [ ] **HU-07** *(D4)* — CRUD de productos, variantes (`color`/`size`/`label`/`sku`) e inventario.
