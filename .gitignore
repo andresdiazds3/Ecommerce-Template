@@ -35,6 +35,7 @@ lerna-debug.log*
 # Prisma, Database dumps & Backups
 # (prisma/migrations/ stays tracked in Git)
 prisma/generated/
+src/generated/
 *.sql
 *.sql.gz
 *.dump

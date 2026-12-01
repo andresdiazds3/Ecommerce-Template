@@ -1,0 +1,214 @@
+// ==========================================
+// Horizon Commerce Core — Esquema Relacional PostgreSQL 16
+// Moneda: COP (enteros sin decimales para evitar errores de punto flotante)
+// Integridad ACID: CHECK (stock >= 0) aplicado en migración SQL + índices únicos
+// ==========================================
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  CUSTOMER
+}
+
+enum TokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+enum PaymentMethod {
+  MERCADO_PAGO
+  BANK_TRANSFER
+}
+
+enum OrderStatus {
+  PENDING
+  PENDING_TRANSFER
+  PAID
+  PAID_OUT_OF_STOCK
+  PREPARING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  fullName      String   @map("full_name")
+  phone         String?
+  role          Role     @default(CUSTOMER)
+  emailVerified Boolean  @default(false) @map("email_verified")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  authTokens AuthToken[]
+  orders     Order[]
+
+  @@map("users")
+}
+
+model AuthToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  type      TokenType
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("auth_tokens")
+}
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  products Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id              String   @id @default(uuid())
+  categoryId      String   @map("category_id")
+  name            String
+  slug            String   @unique
+  description     String?
+  basePrice       Int      @map("base_price")
+  discountPercent Int?     @map("discount_percent")
+  salePrice       Int?     @map("sale_price")
+  isOnSale        Boolean  @default(false) @map("is_on_sale")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  // Restrict impide borrar físicamente una categoría con productos asociados (HU-06)
+  category Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images   ProductImage[]
+  variants ProductVariant[]
+
+  @@index([categoryId, isActive])
+  @@index([isActive, isOnSale])
+  @@map("products")
+}
+
+model ProductImage {
+  id        String   @id @default(uuid())
+  productId String   @map("product_id")
+  url       String
+  r2Key     String   @unique @map("r2_key")
+  isPrimary Boolean  @default(false) @map("is_primary")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
+  @@map("product_images")
+}
+
+model ProductVariant {
+  id        String   @id @default(uuid())
+  productId String   @map("product_id")
+  sku       String   @unique
+  color     String?
+  size      String?
+  label     String
+  stock     Int      @default(0)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+
+  @@index([productId, isActive])
+  @@map("product_variants")
+}
+
+model Order {
+  id              String        @id @default(uuid())
+  orderNumber     String        @unique @map("order_number")
+  userId          String?       @map("user_id")
+  customerName    String        @map("customer_name")
+  customerEmail   String        @map("customer_email")
+  whatsappPhone   String        @map("whatsapp_phone")
+  shippingAddress String        @map("shipping_address")
+  shippingCity    String        @map("shipping_city")
+  shippingNotes   String?       @map("shipping_notes")
+  paymentMethod   PaymentMethod @map("payment_method")
+  status          OrderStatus   @default(PENDING)
+  subtotal        Int
+  discountTotal   Int           @default(0) @map("discount_total")
+  shippingCost    Int           @default(0) @map("shipping_cost")
+  total           Int
+  stockDeducted   Boolean       @default(false) @map("stock_deducted")
+  mpPreferenceId  String?       @map("mp_preference_id")
+  mpPaymentId     String?       @unique @map("mp_payment_id")
+  adminNote       String?       @map("admin_note")
+  paidAt          DateTime?     @map("paid_at")
+  cancelledAt     DateTime?     @map("cancelled_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  user          User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items         OrderItem[]
+  webhookEvents WebhookEvent[]
+
+  @@index([customerEmail])
+  @@index([userId])
+  @@index([status, paymentMethod])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String  @id @default(uuid())
+  orderId        String  @map("order_id")
+  variantId      String? @map("variant_id")
+  productName    String  @map("product_name")
+  variantLabel   String  @map("variant_label")
+  sku            String
+  unitBasePrice  Int     @map("unit_base_price")
+  unitFinalPrice Int     @map("unit_final_price")
+  quantity       Int
+  lineTotal      Int     @map("line_total")
+
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model WebhookEvent {
+  id          String   @id @default(uuid())
+  mpPaymentId String   @unique @map("mp_payment_id")
+  orderId     String?  @map("order_id")
+  topic       String
+  mpStatus    String   @map("mp_status")
+  payload     Json
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  order Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@map("webhook_events")
+}
