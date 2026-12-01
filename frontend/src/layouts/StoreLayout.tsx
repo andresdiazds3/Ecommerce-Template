@@ -56,19 +56,18 @@ export function StoreLayout() {
                     icon={<ShieldCheck className="h-4 w-4" />}
                     onClick={() => navigate('/admin')}
                   />
-                ) : (
-                  <Button
-                    label={user.emailVerified ? 'Mis Pedidos' : 'Verificar correo'}
-                    variant="secondary"
-                    size="sm"
-                    icon={<ShoppingBag className="h-4 w-4" />}
-                    onClick={() =>
-                      navigate(
-                        user.emailVerified ? '/mis-pedidos' : '/verificar-correo',
-                      )
-                    }
-                  />
-                )}
+                ) : null}
+                <Button
+                  label={user.emailVerified ? 'Mis Pedidos' : 'Verificar correo'}
+                  variant="ghost"
+                  size="sm"
+                  icon={<ShoppingBag className="h-4 w-4" />}
+                  onClick={() =>
+                    navigate(
+                      user.emailVerified ? '/mis-pedidos' : '/verificar-correo',
+                    )
+                  }
+                />
                 <Button
                   label="Salir"
                   variant="ghost"

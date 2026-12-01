@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { corsOrigins, env } from './config/env.js';
+import { adminUsersRouter } from './modules/admin-users/admin-users.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import {
@@ -39,6 +40,7 @@ export function createApp() {
   // Rutas base y módulos de negocio
   app.use('/health', healthRouter);
   app.use('/api/auth', authRouter);
+  app.use('/api/admin/users', adminUsersRouter);
 
   // Manejo de rutas inexistentes y errores centralizados
   app.use(notFoundHandler);

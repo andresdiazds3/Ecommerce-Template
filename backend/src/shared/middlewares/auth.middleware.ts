@@ -2,8 +2,8 @@ import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env.js';
 import type { Role } from '../../generated/prisma/client.js';
-import { prisma } from '../db/prisma.js';
 import { AppError } from '../errors/AppError.js';
+import { userLookupRepository } from '../repositories/user.repository.js';
 
 export interface AuthenticatedUser {
   id: string;
@@ -51,17 +51,7 @@ export async function authenticate(
       throw AppError.unauthorized('Token inválido');
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.sub },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        role: true,
-        emailVerified: true,
-        isActive: true,
-      },
-    });
+    const user = await userLookupRepository.findById(decoded.sub);
 
     if (!user || !user.isActive) {
       throw AppError.unauthorized('Sesión inválida o cuenta desactivada');

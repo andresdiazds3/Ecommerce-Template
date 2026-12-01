@@ -1,11 +1,10 @@
 import type { TokenType } from '../../generated/prisma/client.js';
 import { prisma, type DbClient } from '../../shared/db/prisma.js';
+import { userLookupRepository } from '../../shared/repositories/user.repository.js';
 
 export class AuthRepository {
   async findUserByEmail(email: string, db: DbClient = prisma) {
-    return db.user.findUnique({
-      where: { email },
-    });
+    return userLookupRepository.findByEmail(email, db);
   }
 
   async createCustomerUser(

@@ -1,13 +1,15 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { NotFoundPage } from '@/app/NotFoundPage';
 import { AdminRoute } from '@/app/guards/AdminRoute';
 import { ProtectedRoute } from '@/app/guards/ProtectedRoute';
+import { AdminUsersPage } from '@/features/admin/users/pages/AdminUsersPage';
 import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
 import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
 import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage';
 import { HomePage } from '@/features/catalog/pages/HomePage';
+import { AdminLayout } from '@/layouts/AdminLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { StoreLayout } from '@/layouts/StoreLayout';
 
@@ -23,27 +25,51 @@ export const router = createBrowserRouter([
           {
             path: 'mis-pedidos',
             element: (
-              <div className="py-8 text-center text-sm text-slate-600">
+              <div className="py-8 text-center text-sm text-zinc-600">
                 Portal Mis Pedidos — disponible en HU-14.
               </div>
             ),
           },
         ],
       },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+  {
+    path: '/admin',
+    element: <AdminRoute />,
+    children: [
       {
-        element: <AdminRoute />,
+        element: <AdminLayout />,
         children: [
+          { index: true, element: <Navigate to="/admin/usuarios" replace /> },
+          { path: 'usuarios', element: <AdminUsersPage /> },
           {
-            path: 'admin',
+            path: 'categorias',
             element: (
-              <div className="py-8 text-center text-sm text-slate-600">
-                Panel Administrativo — disponible en Sprint 1–2.
+              <div className="py-8 text-center text-sm text-zinc-600">
+                Gestión de Categorías — disponible en HU-06.
+              </div>
+            ),
+          },
+          {
+            path: 'productos',
+            element: (
+              <div className="py-8 text-center text-sm text-zinc-600">
+                Gestión de Productos y Variantes — disponible en HU-07.
+              </div>
+            ),
+          },
+          {
+            path: 'pedidos',
+            element: (
+              <div className="py-8 text-center text-sm text-zinc-600">
+                Gestión de Pedidos — disponible en HU-20.
               </div>
             ),
           },
         ],
       },
-      { path: '*', element: <NotFoundPage /> },
     ],
   },
   {
