@@ -131,6 +131,15 @@ export function AdminCategoriesPage() {
 
   async function handleDelete(category: AdminCategoryItem) {
     setFeedback(null);
+
+    if (category._count.products > 0) {
+      setFeedback({
+        variant: 'error',
+        text: `No puedes eliminar la categoría "${category.name}" porque tiene ${category._count.products} producto(s) asociado(s). Desactívala en su lugar.`,
+      });
+      return;
+    }
+
     setBusyId(category.id);
     try {
       const res = await adminCategoriesApi.remove(category.id);
@@ -306,7 +315,12 @@ export function AdminCategoriesPage() {
                             size="sm"
                             icon={<Trash2 className="h-3.5 w-3.5" />}
                             isIconOnly
-                            isDisabled={hasProducts || isBusy}
+                            tooltip={
+                              hasProducts
+                                ? 'No puedes eliminar categorías con productos asociados. Desactívala en su lugar.'
+                                : 'Eliminar categoría'
+                            }
+                            isDisabled={isBusy}
                             onClick={() => handleDelete(category)}
                           />
                         </div>

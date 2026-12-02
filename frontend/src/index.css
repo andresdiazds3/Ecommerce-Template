@@ -1,18 +1,19 @@
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
 @import "@astryxdesign/theme-neutral/theme.css";
 @import "@astryxdesign/theme-neutral/fonts.css";
-@import "tailwindcss";
+@import "@astryxdesign/core/tailwind-theme.css";
+@import "tailwindcss/utilities.css" layer(utilities);
 
 /* Identidad visual Horizon sobre tokens Astryx Neutral */
 @theme {
   --color-brand-primary: #000000;
   --color-brand-accent: #2563eb;
   --color-brand-surface: #fafafa;
-}
-
-:root {
-  --horizon-black: #000000;
-  --horizon-accent: #2563eb;
 }
 
 [data-astryx-theme] {
