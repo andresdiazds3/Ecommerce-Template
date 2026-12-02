@@ -1,0 +1,230 @@
+import { prisma, type DbClient } from '../../shared/db/prisma.js';
+import type {
+  AdminProductFilters,
+  CreateVariantData,
+  ProductWriteData,
+  VariantWriteData,
+} from './products.dto.js';
+
+const variantInclude = {
+  _count: {
+    select: { orderItems: true },
+  },
+} as const;
+
+const adminProductInclude = {
+  category: {
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      isActive: true,
+    },
+  },
+  variants: {
+    orderBy: [{ isActive: 'desc' as const }, { createdAt: 'asc' as const }],
+    include: variantInclude,
+  },
+  images: {
+    orderBy: [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }],
+    select: {
+      id: true,
+      url: true,
+      isPrimary: true,
+      sortOrder: true,
+    },
+  },
+  _count: {
+    select: {
+      variants: true,
+      images: true,
+    },
+  },
+};
+
+export class ProductsRepository {
+  /** Ejecuta una operación compuesta en transacción ACID de PostgreSQL. */
+  async runInTransaction<T>(fn: (tx: DbClient) => Promise<T>): Promise<T> {
+    return prisma.$transaction((tx) => fn(tx));
+  }
+
+  /** Lista productos con categoría, variantes e inventario para el panel admin (HU-07). */
+  async findAllForAdmin(
+    filters: AdminProductFilters = {},
+    db: DbClient = prisma,
+  ) {
+    const search = filters.search?.trim();
+
+    return db.product.findMany({
+      where: {
+        ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+        ...(typeof filters.isActive === 'boolean'
+          ? { isActive: filters.isActive }
+          : {}),
+        ...(search
+          ? {
+              OR: [
+                { name: { contains: search, mode: 'insensitive' } },
+                { slug: { contains: search, mode: 'insensitive' } },
+                {
+                  variants: {
+                    some: {
+                      OR: [
+                        { sku: { contains: search, mode: 'insensitive' } },
+                        { label: { contains: search, mode: 'insensitive' } },
+                      ],
+                    },
+                  },
+                },
+              ],
+            }
+          : {}),
+      },
+      include: adminProductInclude,
+      orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }],
+    });
+  }
+
+  async findById(id: string, db: DbClient = prisma) {
+    return db.product.findUnique({
+      where: { id },
+      include: adminProductInclude,
+    });
+  }
+
+  async findBySlug(slug: string, db: DbClient = prisma) {
+    return db.product.findUnique({
+      where: { slug },
+      select: { id: true, slug: true },
+    });
+  }
+
+  async create(data: ProductWriteData, db: DbClient = prisma) {
+    return db.product.create({
+      data: {
+        ...data,
+        isActive: true,
+      },
+      include: adminProductInclude,
+    });
+  }
+
+  async update(id: string, data: ProductWriteData, db: DbClient = prisma) {
+    return db.product.update({
+      where: { id },
+      data,
+      include: adminProductInclude,
+    });
+  }
+
+  async updateStatus(id: string, isActive: boolean, db: DbClient = prisma) {
+    return db.product.update({
+      where: { id },
+      data: { isActive },
+      include: adminProductInclude,
+    });
+  }
+
+  async deleteById(id: string, db: DbClient = prisma) {
+    return db.product.delete({
+      where: { id },
+    });
+  }
+
+  async countOrderItemsByProduct(productId: string, db: DbClient = prisma) {
+    return db.orderItem.count({
+      where: {
+        variant: {
+          productId,
+        },
+      },
+    });
+  }
+
+  async findVariantById(variantId: string, db: DbClient = prisma) {
+    return db.productVariant.findUnique({
+      where: { id: variantId },
+      include: variantInclude,
+    });
+  }
+
+  async findVariantBySku(sku: string, db: DbClient = prisma) {
+    return db.productVariant.findUnique({
+      where: { sku },
+      select: { id: true, sku: true, productId: true },
+    });
+  }
+
+  async findVariantsBySkus(skus: string[], db: DbClient = prisma) {
+    if (skus.length === 0) return [];
+    return db.productVariant.findMany({
+      where: { sku: { in: skus } },
+      select: { id: true, sku: true },
+    });
+  }
+
+  async createVariant(data: CreateVariantData, db: DbClient = prisma) {
+    return db.productVariant.create({
+      data: {
+        ...data,
+        isActive: true,
+      },
+      include: variantInclude,
+    });
+  }
+
+  async createManyVariants(
+    variants: CreateVariantData[],
+    db: DbClient = prisma,
+  ) {
+    if (variants.length === 0) return;
+    await db.productVariant.createMany({
+      data: variants.map((variant) => ({
+        ...variant,
+        isActive: true,
+      })),
+    });
+  }
+
+  async updateVariant(
+    variantId: string,
+    data: VariantWriteData,
+    db: DbClient = prisma,
+  ) {
+    return db.productVariant.update({
+      where: { id: variantId },
+      data,
+      include: variantInclude,
+    });
+  }
+
+  async updateVariantStock(
+    variantId: string,
+    stock: number,
+    db: DbClient = prisma,
+  ) {
+    return db.productVariant.update({
+      where: { id: variantId },
+      data: { stock },
+      include: variantInclude,
+    });
+  }
+
+  async updateVariantStatus(
+    variantId: string,
+    isActive: boolean,
+    db: DbClient = prisma,
+  ) {
+    return db.productVariant.update({
+      where: { id: variantId },
+      data: { isActive },
+      include: variantInclude,
+    });
+  }
+
+  async deleteVariantById(variantId: string, db: DbClient = prisma) {
+    return db.productVariant.delete({
+      where: { id: variantId },
+    });
+  }
+}

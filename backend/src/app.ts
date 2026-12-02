@@ -10,6 +10,7 @@ import {
   publicCategoriesRouter,
 } from './modules/categories/categories.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
+import { adminProductsRouter } from './modules/products/products.routes.js';
 import {
   errorHandler,
   notFoundHandler,
@@ -47,6 +48,7 @@ export function createApp() {
   app.use('/api/categories', publicCategoriesRouter);
   app.use('/api/admin/users', adminUsersRouter);
   app.use('/api/admin/categories', adminCategoriesRouter);
+  app.use('/api/admin/products', adminProductsRouter);
 
   // Manejo de rutas inexistentes y errores centralizados
   app.use(notFoundHandler);

@@ -3,6 +3,7 @@ import { NotFoundPage } from '@/app/NotFoundPage';
 import { AdminRoute } from '@/app/guards/AdminRoute';
 import { ProtectedRoute } from '@/app/guards/ProtectedRoute';
 import { AdminCategoriesPage } from '@/features/admin/categories/pages/AdminCategoriesPage';
+import { AdminProductsPage } from '@/features/admin/products/pages/AdminProductsPage';
 import { AdminUsersPage } from '@/features/admin/users/pages/AdminUsersPage';
 import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
@@ -46,14 +47,7 @@ export const router = createBrowserRouter([
           { index: true, element: <Navigate to="/admin/usuarios" replace /> },
           { path: 'usuarios', element: <AdminUsersPage /> },
           { path: 'categorias', element: <AdminCategoriesPage /> },
-          {
-            path: 'productos',
-            element: (
-              <div className="py-8 text-center text-sm text-zinc-600">
-                Gestión de Productos y Variantes — disponible en HU-07.
-              </div>
-            ),
-          },
+          { path: 'productos', element: <AdminProductsPage /> },
           {
             path: 'pedidos',
             element: (

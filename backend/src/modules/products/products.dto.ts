@@ -1,0 +1,120 @@
+import { z } from 'zod';
+
+const skuSchema = z
+  .string()
+  .trim()
+  .min(2, 'El SKU debe tener al menos 2 caracteres')
+  .max(60, 'El SKU no puede superar los 60 caracteres')
+  .regex(
+    /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
+    'El SKU solo puede contener letras, números, guiones, puntos o guiones bajos',
+  )
+  .transform((value) => value.toUpperCase());
+
+const stockSchema = z
+  .number({ error: 'El stock debe ser un número entero' })
+  .int('El stock debe ser un número entero')
+  .min(0, 'El stock no puede ser negativo')
+  .max(1_000_000, 'El stock supera el límite permitido');
+
+const optionalShortText = (max: number, label: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, `${label} no puede superar los ${max} caracteres`)
+    .optional()
+    .or(z.literal(''));
+
+export const variantPayloadSchema = z
+  .object({
+    sku: skuSchema,
+    color: optionalShortText(50, 'El color'),
+    size: optionalShortText(50, 'La talla'),
+    label: optionalShortText(120, 'La etiqueta'),
+    stock: stockSchema,
+  })
+  .refine(
+    (data) => Boolean(data.label?.trim() || data.color?.trim() || data.size?.trim()),
+    {
+      message: 'Debes indicar una etiqueta o al menos un color o talla para la variante',
+      path: ['label'],
+    },
+  );
+
+export const updateProductSchema = z.object({
+  categoryId: z.string().uuid('Debes seleccionar una categoría válida'),
+  name: z
+    .string()
+    .trim()
+    .min(2, 'El nombre debe tener al menos 2 caracteres')
+    .max(140, 'El nombre no puede superar los 140 caracteres'),
+  description: optionalShortText(2000, 'La descripción'),
+  basePrice: z
+    .number({ error: 'El precio base debe ser un número entero en COP' })
+    .int('El precio base debe ser un entero en COP sin decimales')
+    .min(100, 'El precio base mínimo es $100 COP')
+    .max(1_000_000_000, 'El precio base supera el límite permitido'),
+});
+
+export const createProductSchema = updateProductSchema.extend({
+  variants: z
+    .array(variantPayloadSchema)
+    .max(100, 'No puedes crear más de 100 variantes a la vez')
+    .optional(),
+});
+
+export const productIdParamSchema = z.object({
+  id: z.string().uuid('ID de producto inválido'),
+});
+
+export const variantParamsSchema = z.object({
+  id: z.string().uuid('ID de producto inválido'),
+  variantId: z.string().uuid('ID de variante inválido'),
+});
+
+export const updateStatusSchema = z.object({
+  isActive: z.boolean(),
+});
+
+export const updateVariantStockSchema = z.object({
+  stock: stockSchema,
+});
+
+export const adminProductsQuerySchema = z.object({
+  search: z.string().trim().max(120).optional(),
+  categoryId: z.string().uuid('Categoría inválida').optional().or(z.literal('')),
+  isActive: z.enum(['true', 'false']).optional(),
+});
+
+// Tipos inferidos de entrada HTTP (Zod)
+export type VariantPayloadDto = z.infer<typeof variantPayloadSchema>;
+export type CreateProductDto = z.infer<typeof createProductSchema>;
+export type UpdateProductDto = z.infer<typeof updateProductSchema>;
+export type UpdateStatusDto = z.infer<typeof updateStatusSchema>;
+export type UpdateVariantStockDto = z.infer<typeof updateVariantStockSchema>;
+export type AdminProductsQueryDto = z.infer<typeof adminProductsQuerySchema>;
+
+// Tipos de datos normalizados para la capa de persistencia (Service -> Repository)
+export interface AdminProductFilters {
+  search?: string;
+  categoryId?: string;
+  isActive?: boolean;
+}
+
+export interface ProductWriteData {
+  categoryId: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  basePrice: number;
+}
+
+export interface VariantWriteData {
+  sku: string;
+  color: string | null;
+  size: string | null;
+  label: string;
+  stock: number;
+}
+
+export type CreateVariantData = VariantWriteData & { productId: string };

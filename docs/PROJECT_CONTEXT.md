@@ -29,7 +29,7 @@
 - [x] **HU-06** *(D3)* — CRUD administrativo de categorías (`/api/admin/categories` + `AdminCategoriesPage`).
 
 ### Sprint 2 (03 Dic – 06 Dic | Días 4–7)
-- [ ] **HU-07** *(D4)* — CRUD de productos, variantes (`color`/`size`/`label`/`sku`) e inventario.
+- [x] **HU-07** *(D4)* — CRUD de productos, variantes (`color`/`size`/`label`/`sku`) e inventario (`/api/admin/products` + `AdminProductsPage`).
 - [ ] **HU-08** *(D4)* — Descuentos simples por producto + `calculateEffectivePrice()`.
 - [ ] **HU-09** *(D5)* — Subida y borrado de imágenes en Cloudflare R2 (`IStorageProvider`).
 - [ ] **HU-10** *(D5–D6)* — Escaparate público responsive, filtros y buscador.
