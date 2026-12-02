@@ -80,6 +80,33 @@ export const updateVariantStockSchema = z.object({
   stock: stockSchema,
 });
 
+export const updateProductDiscountSchema = z
+  .object({
+    isOnSale: z.boolean(),
+    discountPercent: z
+      .number({ error: 'El porcentaje debe ser un número entero' })
+      .int('El porcentaje debe ser un número entero')
+      .min(1, 'El porcentaje mínimo es 1%')
+      .max(99, 'El porcentaje máximo es 99%')
+      .nullable()
+      .optional(),
+    salePrice: z
+      .number({ error: 'El precio promocional debe ser un entero en COP' })
+      .int('El precio promocional debe ser un entero en COP sin decimales')
+      .min(1, 'El precio promocional debe ser mayor a $0 COP')
+      .max(1_000_000_000, 'El precio promocional supera el límite permitido')
+      .nullable()
+      .optional(),
+  })
+  .refine(
+    (data) => !(data.discountPercent != null && data.salePrice != null),
+    {
+      message:
+        'Indica un porcentaje de descuento o un precio promocional directo, no ambos a la vez',
+      path: ['discountPercent'],
+    },
+  );
+
 export const adminProductsQuerySchema = z.object({
   search: z.string().trim().max(120).optional(),
   categoryId: z.string().uuid('Categoría inválida').optional().or(z.literal('')),
@@ -92,6 +119,7 @@ export type CreateProductDto = z.infer<typeof createProductSchema>;
 export type UpdateProductDto = z.infer<typeof updateProductSchema>;
 export type UpdateStatusDto = z.infer<typeof updateStatusSchema>;
 export type UpdateVariantStockDto = z.infer<typeof updateVariantStockSchema>;
+export type UpdateProductDiscountDto = z.infer<typeof updateProductDiscountSchema>;
 export type AdminProductsQueryDto = z.infer<typeof adminProductsQuerySchema>;
 
 // Tipos de datos normalizados para la capa de persistencia (Service -> Repository)
@@ -107,6 +135,12 @@ export interface ProductWriteData {
   slug: string;
   description: string | null;
   basePrice: number;
+}
+
+export interface ProductDiscountWriteData {
+  isOnSale: boolean;
+  discountPercent: number | null;
+  salePrice: number | null;
 }
 
 export interface VariantWriteData {

@@ -36,6 +36,12 @@ export class ProductsController {
     res.status(200).json({ success: true, data: { product } });
   };
 
+  updateDiscount = async (req: Request, res: Response): Promise<void> => {
+    const id = String(req.params['id']);
+    const product = await this.productsService.updateDiscount(id, req.body);
+    res.status(200).json({ success: true, data: { product } });
+  };
+
   remove = async (req: Request, res: Response): Promise<void> => {
     const id = String(req.params['id']);
     const result = await this.productsService.remove(id);

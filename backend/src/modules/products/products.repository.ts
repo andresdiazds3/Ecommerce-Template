@@ -2,6 +2,7 @@ import { prisma, type DbClient } from '../../shared/db/prisma.js';
 import type {
   AdminProductFilters,
   CreateVariantData,
+  ProductDiscountWriteData,
   ProductWriteData,
   VariantWriteData,
 } from './products.dto.js';
@@ -121,6 +122,18 @@ export class ProductsRepository {
     return db.product.update({
       where: { id },
       data: { isActive },
+      include: adminProductInclude,
+    });
+  }
+
+  async updateDiscount(
+    id: string,
+    data: ProductDiscountWriteData,
+    db: DbClient = prisma,
+  ) {
+    return db.product.update({
+      where: { id },
+      data,
       include: adminProductInclude,
     });
   }

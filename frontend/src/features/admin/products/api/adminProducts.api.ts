@@ -4,6 +4,7 @@ import type {
   AdminProductItem,
   AdminProductVariant,
   ProductFormValues,
+  UpdateProductDiscountPayload,
   VariantFormValues,
 } from '@/features/admin/products/dto/adminProducts.dto';
 
@@ -49,6 +50,16 @@ export const adminProductsApi = {
     const { data } = await httpClient.patch<
       ApiEnvelope<{ product: AdminProductItem }>
     >(`/api/admin/products/${id}/status`, { isActive });
+    return data.data.product;
+  },
+
+  async updateDiscount(
+    id: string,
+    payload: UpdateProductDiscountPayload,
+  ): Promise<AdminProductItem> {
+    const { data } = await httpClient.patch<
+      ApiEnvelope<{ product: AdminProductItem }>
+    >(`/api/admin/products/${id}/discount`, payload);
     return data.data.product;
   },
 

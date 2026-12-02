@@ -1,9 +1,14 @@
 import { AppError } from '../../shared/errors/AppError.js';
+import {
+  calculateEffectivePrice,
+  type PricingInput,
+} from '../../shared/utils/pricing.js';
 import { slugify } from '../../shared/utils/slug.js';
 import type { CategoriesRepository } from '../categories/categories.repository.js';
 import type {
   AdminProductsQueryDto,
   CreateProductDto,
+  UpdateProductDiscountDto,
   UpdateProductDto,
   VariantPayloadDto,
   VariantWriteData,
@@ -16,8 +21,15 @@ export class ProductsService {
     private readonly categoriesRepo: CategoriesRepository,
   ) {}
 
+  private attachPricing<T extends PricingInput>(product: T) {
+    return {
+      ...product,
+      pricing: calculateEffectivePrice(product),
+    };
+  }
+
   async listForAdmin(query: AdminProductsQueryDto = {}) {
-    return this.productsRepo.findAllForAdmin({
+    const products = await this.productsRepo.findAllForAdmin({
       search: query.search?.trim() || undefined,
       categoryId: query.categoryId || undefined,
       isActive:
@@ -27,6 +39,7 @@ export class ProductsService {
             ? false
             : undefined,
     });
+    return products.map((product) => this.attachPricing(product));
   }
 
   async getById(id: string) {
@@ -34,7 +47,7 @@ export class ProductsService {
     if (!product) {
       throw AppError.notFound('Producto no encontrado');
     }
-    return product;
+    return this.attachPricing(product);
   }
 
   private generateValidSlug(name: string): string {
@@ -114,7 +127,8 @@ export class ProductsService {
     );
 
     if (normalizedVariants.length === 0) {
-      return this.productsRepo.create(productData);
+      const created = await this.productsRepo.create(productData);
+      return this.attachPricing(created);
     }
 
     const seenSkus = new Set<string>();
@@ -135,25 +149,35 @@ export class ProductsService {
       throw AppError.conflict(`Ya existe una variante con el SKU: ${list}`);
     }
 
-    return this.productsRepo.runInTransaction(async (tx) => {
-      const created = await this.productsRepo.create(productData, tx);
+    const createdWithVariants = await this.productsRepo.runInTransaction(
+      async (tx) => {
+        const created = await this.productsRepo.create(productData, tx);
 
-      await this.productsRepo.createManyVariants(
-        normalizedVariants.map((variant) => ({
-          productId: created.id,
-          ...variant,
-        })),
-        tx,
-      );
+        await this.productsRepo.createManyVariants(
+          normalizedVariants.map((variant) => ({
+            productId: created.id,
+            ...variant,
+          })),
+          tx,
+        );
 
-      const fullProduct = await this.productsRepo.findById(created.id, tx);
-      return fullProduct ?? created;
-    });
+        const fullProduct = await this.productsRepo.findById(created.id, tx);
+        return fullProduct ?? created;
+      },
+    );
+
+    return this.attachPricing(createdWithVariants);
   }
 
   async update(id: string, dto: UpdateProductDto) {
-    await this.getById(id);
+    const existing = await this.getById(id);
     await this.ensureCategoryExists(dto.categoryId);
+
+    if (existing.salePrice != null && dto.basePrice <= existing.salePrice) {
+      throw AppError.badRequest(
+        'El nuevo precio base debe ser mayor al precio promocional configurado. Ajusta o limpia la oferta primero.',
+      );
+    }
 
     const slug = this.generateValidSlug(dto.name);
     const conflicting = await this.productsRepo.findBySlug(slug);
@@ -161,13 +185,14 @@ export class ProductsService {
       throw AppError.conflict('Ya existe otro producto con ese nombre o slug');
     }
 
-    return this.productsRepo.update(id, {
+    const updated = await this.productsRepo.update(id, {
       categoryId: dto.categoryId,
       name: dto.name,
       slug,
       description: dto.description ? dto.description : null,
       basePrice: dto.basePrice,
     });
+    return this.attachPricing(updated);
   }
 
   async updateStatus(id: string, isActive: boolean) {
@@ -175,7 +200,79 @@ export class ProductsService {
     if (existing.isActive === isActive) {
       return existing;
     }
-    return this.productsRepo.updateStatus(id, isActive);
+    const updated = await this.productsRepo.updateStatus(id, isActive);
+    return this.attachPricing(updated);
+  }
+
+  /**
+   * Configura descuentos simples (porcentaje 1–99% o precio promocional directo)
+   * y el interruptor `isOnSale` en 1 clic (HU-08 / RF-04 / RF-18).
+   */
+  async updateDiscount(id: string, dto: UpdateProductDiscountDto) {
+    const existing = await this.getById(id);
+
+    if (dto.discountPercent != null && dto.salePrice != null) {
+      throw AppError.badRequest(
+        'Indica un porcentaje de descuento o un precio promocional directo, no ambos a la vez',
+      );
+    }
+
+    let nextDiscountPercent = existing.discountPercent;
+    let nextSalePrice = existing.salePrice;
+
+    if (dto.discountPercent != null) {
+      if (
+        !Number.isInteger(dto.discountPercent) ||
+        dto.discountPercent < 1 ||
+        dto.discountPercent > 99
+      ) {
+        throw AppError.badRequest(
+          'El porcentaje de descuento debe ser un entero entre 1% y 99%',
+        );
+      }
+      nextDiscountPercent = dto.discountPercent;
+      nextSalePrice = null;
+    } else if (dto.salePrice != null) {
+      if (
+        !Number.isInteger(dto.salePrice) ||
+        dto.salePrice <= 0 ||
+        dto.salePrice >= existing.basePrice
+      ) {
+        throw AppError.badRequest(
+          'El precio promocional debe ser un entero mayor a $0 y menor al precio base del producto',
+        );
+      }
+      nextSalePrice = dto.salePrice;
+      nextDiscountPercent = null;
+    } else if (dto.discountPercent === null && dto.salePrice === null) {
+      nextDiscountPercent = null;
+      nextSalePrice = null;
+    }
+
+    if (dto.isOnSale) {
+      const hasValidPercent =
+        nextDiscountPercent != null &&
+        nextDiscountPercent >= 1 &&
+        nextDiscountPercent <= 99;
+      const hasValidSalePrice =
+        nextSalePrice != null &&
+        nextSalePrice > 0 &&
+        nextSalePrice < existing.basePrice;
+
+      if (!hasValidPercent && !hasValidSalePrice) {
+        throw AppError.badRequest(
+          'Debes configurar un porcentaje (1–99%) o un precio promocional menor al precio base antes de activar la oferta',
+        );
+      }
+    }
+
+    const updated = await this.productsRepo.updateDiscount(id, {
+      isOnSale: dto.isOnSale,
+      discountPercent: nextDiscountPercent,
+      salePrice: nextSalePrice,
+    });
+
+    return this.attachPricing(updated);
   }
 
   /**

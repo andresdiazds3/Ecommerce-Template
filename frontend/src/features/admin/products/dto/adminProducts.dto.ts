@@ -16,6 +16,20 @@ export interface AdminProductVariant {
   };
 }
 
+export interface ProductPricing {
+  basePrice: number;
+  effectivePrice: number;
+  discountAmount: number;
+  discountPercent: number;
+  hasActiveDiscount: boolean;
+}
+
+export interface UpdateProductDiscountPayload {
+  isOnSale: boolean;
+  discountPercent?: number | null;
+  salePrice?: number | null;
+}
+
 export interface AdminProductItem {
   id: string;
   categoryId: string;
@@ -26,6 +40,7 @@ export interface AdminProductItem {
   discountPercent: number | null;
   salePrice: number | null;
   isOnSale: boolean;
+  pricing: ProductPricing;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -135,4 +150,19 @@ export function hasProductOrders(
   product: Pick<AdminProductItem, 'variants'>,
 ): boolean {
   return product.variants.some((variant) => variant._count.orderItems > 0);
+}
+
+/** Indica si el producto tiene un descuento válido listo para activar en 1 clic. */
+export function hasConfiguredDiscount(
+  product: Pick<AdminProductItem, 'basePrice' | 'discountPercent' | 'salePrice'>,
+): boolean {
+  const validPercent =
+    product.discountPercent != null &&
+    product.discountPercent >= 1 &&
+    product.discountPercent <= 99;
+  const validSalePrice =
+    product.salePrice != null &&
+    product.salePrice > 0 &&
+    product.salePrice < product.basePrice;
+  return validPercent || validSalePrice;
 }

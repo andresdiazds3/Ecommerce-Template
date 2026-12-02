@@ -75,6 +75,7 @@ describe('ProductsService (HU-07)', () => {
       create: vi.fn(),
       update: vi.fn(),
       updateStatus: vi.fn(),
+      updateDiscount: vi.fn(),
       deleteById: vi.fn(),
       countOrderItemsByProduct: vi.fn(),
       findVariantById: vi.fn(),
@@ -354,5 +355,124 @@ describe('ProductsService (HU-07)', () => {
     productsRepo.deleteVariantById.mockResolvedValueOnce(undefined);
     const res = await service.removeVariant('prod-1', 'var-1');
     expect(res.message).toContain('eliminada');
+  });
+
+  it('configura descuento por porcentaje (1-99%), precio promocional directo y toggle 1-clic (HU-08)', async () => {
+    // 1. Porcentaje de descuento
+    productsRepo.findById.mockResolvedValueOnce(buildProduct({ basePrice: 100000 }));
+    productsRepo.updateDiscount.mockResolvedValueOnce(
+      buildProduct({
+        basePrice: 100000,
+        discountPercent: 20,
+        salePrice: null,
+        isOnSale: true,
+      }),
+    );
+
+    const byPercent = await service.updateDiscount('prod-1', {
+      isOnSale: true,
+      discountPercent: 20,
+    });
+    expect(productsRepo.updateDiscount).toHaveBeenCalledWith('prod-1', {
+      isOnSale: true,
+      discountPercent: 20,
+      salePrice: null,
+    });
+    expect(byPercent.pricing).toEqual({
+      basePrice: 100000,
+      effectivePrice: 80000,
+      discountAmount: 20000,
+      discountPercent: 20,
+      hasActiveDiscount: true,
+    });
+
+    // 2. Precio promocional directo
+    productsRepo.findById.mockResolvedValueOnce(buildProduct({ basePrice: 100000 }));
+    productsRepo.updateDiscount.mockResolvedValueOnce(
+      buildProduct({
+        basePrice: 100000,
+        discountPercent: null,
+        salePrice: 69900,
+        isOnSale: true,
+      }),
+    );
+
+    const bySalePrice = await service.updateDiscount('prod-1', {
+      isOnSale: true,
+      salePrice: 69900,
+    });
+    expect(productsRepo.updateDiscount).toHaveBeenLastCalledWith('prod-1', {
+      isOnSale: true,
+      discountPercent: null,
+      salePrice: 69900,
+    });
+    expect(bySalePrice.pricing.effectivePrice).toBe(69900);
+
+    // 3. Interruptor 1-clic (desactivar sin perder configuración)
+    productsRepo.findById.mockResolvedValueOnce(
+      buildProduct({
+        basePrice: 100000,
+        discountPercent: 20,
+        salePrice: null,
+        isOnSale: true,
+      }),
+    );
+    productsRepo.updateDiscount.mockResolvedValueOnce(
+      buildProduct({
+        basePrice: 100000,
+        discountPercent: 20,
+        salePrice: null,
+        isOnSale: false,
+      }),
+    );
+
+    const toggledOff = await service.updateDiscount('prod-1', {
+      isOnSale: false,
+    });
+    expect(productsRepo.updateDiscount).toHaveBeenLastCalledWith('prod-1', {
+      isOnSale: false,
+      discountPercent: 20,
+      salePrice: null,
+    });
+    expect(toggledOff.pricing.effectivePrice).toBe(100000);
+    expect(toggledOff.pricing.hasActiveDiscount).toBe(false);
+  });
+
+  it('rechaza descuentos inválidos y protege basePrice contra salePrice superior (HU-08)', async () => {
+    // Activar oferta sin tener descuento configurado
+    productsRepo.findById.mockResolvedValueOnce(buildProduct());
+    await expect(
+      service.updateDiscount('prod-1', { isOnSale: true }),
+    ).rejects.toMatchObject({ statusCode: 400, code: 'BAD_REQUEST' });
+
+    // Enviar porcentaje y salePrice simultáneamente
+    productsRepo.findById.mockResolvedValueOnce(buildProduct());
+    await expect(
+      service.updateDiscount('prod-1', {
+        isOnSale: true,
+        discountPercent: 15,
+        salePrice: 70000,
+      }),
+    ).rejects.toMatchObject({ statusCode: 400, code: 'BAD_REQUEST' });
+
+    // Precio promocional igual o mayor al precio base
+    productsRepo.findById.mockResolvedValueOnce(buildProduct({ basePrice: 85000 }));
+    await expect(
+      service.updateDiscount('prod-1', { isOnSale: true, salePrice: 85000 }),
+    ).rejects.toMatchObject({ statusCode: 400, code: 'BAD_REQUEST' });
+
+    // Bajar basePrice por debajo del salePrice configurado
+    productsRepo.findById.mockResolvedValueOnce(
+      buildProduct({ basePrice: 85000, salePrice: 70000, isOnSale: true }),
+    );
+    categoriesRepo.findById.mockResolvedValueOnce(buildCategory());
+    await expect(
+      service.update('prod-1', {
+        categoryId: 'cat-1',
+        name: 'Camiseta Esencial Algodón',
+        description: '',
+        basePrice: 65000,
+      }),
+    ).rejects.toMatchObject({ statusCode: 400, code: 'BAD_REQUEST' });
   });
 });

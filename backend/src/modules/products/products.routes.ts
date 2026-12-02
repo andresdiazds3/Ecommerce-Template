@@ -8,6 +8,7 @@ import {
   adminProductsQuerySchema,
   createProductSchema,
   productIdParamSchema,
+  updateProductDiscountSchema,
   updateProductSchema,
   updateStatusSchema,
   updateVariantStockSchema,
@@ -43,6 +44,11 @@ adminProductsRouter.patch(
   '/:id/status',
   validate({ params: productIdParamSchema, body: updateStatusSchema }),
   productsController.updateStatus,
+);
+adminProductsRouter.patch(
+  '/:id/discount',
+  validate({ params: productIdParamSchema, body: updateProductDiscountSchema }),
+  productsController.updateDiscount,
 );
 adminProductsRouter.delete(
   '/:id',
