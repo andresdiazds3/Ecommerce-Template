@@ -115,6 +115,7 @@ model ProductImage {
   productId String   @map("product_id")
   url       String
   r2Key     String   @unique @map("r2_key")
+  color     String?
   isPrimary Boolean  @default(false) @map("is_primary")
   sortOrder Int      @default(0) @map("sort_order")
   createdAt DateTime @default(now()) @map("created_at")
@@ -126,16 +127,17 @@ model ProductImage {
 }
 
 model ProductVariant {
-  id        String   @id @default(uuid())
-  productId String   @map("product_id")
-  sku       String   @unique
-  color     String?
-  size      String?
-  label     String
-  stock     Int      @default(0)
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id            String   @id @default(uuid())
+  productId     String   @map("product_id")
+  sku           String   @unique
+  color         String?
+  size          String?
+  label         String
+  priceOverride Int?     @map("price_override")
+  stock         Int      @default(0)
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
   product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
   orderItems OrderItem[]

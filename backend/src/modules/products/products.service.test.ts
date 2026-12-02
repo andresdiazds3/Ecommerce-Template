@@ -95,6 +95,7 @@ describe('ProductsService (HU-07)', () => {
       findImageKeysByProductId: vi.fn().mockResolvedValue([]),
       findImageById: vi.fn(),
       createImage: vi.fn(),
+      updateImageColor: vi.fn(),
       unsetPrimaryImages: vi.fn(),
       markImageAsPrimary: vi.fn(),
       deleteImageById: vi.fn(),
@@ -183,8 +184,24 @@ describe('ProductsService (HU-07)', () => {
     expect(productsRepo.runInTransaction).toHaveBeenCalledTimes(1);
     expect(productsRepo.createManyVariants).toHaveBeenCalledWith(
       [
-        { productId: 'prod-99', sku: 'BUZ-NEG-M', color: 'Negro', size: 'M', label: 'Negro / M', stock: 8 },
-        { productId: 'prod-99', sku: 'BUZ-NEG-L', color: 'Negro', size: 'L', label: 'Negro / L', stock: 5 },
+        {
+          productId: 'prod-99',
+          sku: 'BUZ-NEG-M',
+          color: 'Negro',
+          size: 'M',
+          label: 'Negro / M',
+          priceOverride: null,
+          stock: 8,
+        },
+        {
+          productId: 'prod-99',
+          sku: 'BUZ-NEG-L',
+          color: 'Negro',
+          size: 'L',
+          label: 'Negro / L',
+          priceOverride: null,
+          stock: 5,
+        },
       ],
       'mock-tx',
     );
@@ -326,6 +343,7 @@ describe('ProductsService (HU-07)', () => {
       color: 'Azul',
       size: 'XL',
       label: 'Azul / XL',
+      priceOverride: null,
       stock: 7,
     });
     expect(variant.sku).toBe('CAM-AZU-XL');
@@ -624,5 +642,74 @@ describe('ProductsService (HU-07)', () => {
       'mock-tx',
     );
     expect(removed.images[0]?.isPrimary).toBe(true);
+  });
+
+  it('soporta priceOverride opcional por variante y asociación de color en imágenes', async () => {
+    productsRepo.findById.mockResolvedValueOnce(buildProduct({ basePrice: 28000 }));
+    productsRepo.findVariantBySku.mockResolvedValueOnce(null);
+    productsRepo.createVariant.mockResolvedValueOnce(
+      buildVariant({
+        sku: 'CAF-500G',
+        color: null,
+        size: '500 g',
+        label: 'Bolsa 500 g',
+        priceOverride: 50000,
+        stock: 12,
+      }),
+    );
+
+    await service.addVariant('prod-1', {
+      sku: 'caf-500g',
+      color: '',
+      size: '500 g',
+      label: 'Bolsa 500 g',
+      priceOverride: 50000,
+      stock: 12,
+    });
+
+    expect(productsRepo.createVariant).toHaveBeenCalledWith({
+      productId: 'prod-1',
+      sku: 'CAF-500G',
+      color: null,
+      size: '500 g',
+      label: 'Bolsa 500 g',
+      priceOverride: 50000,
+      stock: 12,
+    });
+
+    // Asociar color a una imagen existente
+    productsRepo.findImageById.mockResolvedValueOnce({
+      id: 'img-1',
+      productId: 'prod-1',
+      url: 'https://pub-demo.r2.dev/products/prod-1/1.webp',
+      r2Key: 'products/prod-1/1.webp',
+      color: null,
+      isPrimary: true,
+      sortOrder: 0,
+    });
+    productsRepo.updateImageColor.mockResolvedValueOnce({
+      id: 'img-1',
+      url: 'https://pub-demo.r2.dev/products/prod-1/1.webp',
+      color: 'Blanco',
+      isPrimary: true,
+      sortOrder: 0,
+    });
+    productsRepo.findImagesByProductId.mockResolvedValueOnce([
+      {
+        id: 'img-1',
+        url: 'https://pub-demo.r2.dev/products/prod-1/1.webp',
+        color: 'Blanco',
+        isPrimary: true,
+        sortOrder: 0,
+      },
+    ]);
+
+    const updatedImages = await service.updateImageColor(
+      'prod-1',
+      'img-1',
+      ' Blanco ',
+    );
+    expect(productsRepo.updateImageColor).toHaveBeenCalledWith('img-1', 'Blanco');
+    expect(updatedImages[0]?.color).toBe('Blanco');
   });
 });

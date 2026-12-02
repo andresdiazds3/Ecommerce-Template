@@ -7,6 +7,7 @@ export interface AdminProductVariant {
   color: string | null;
   size: string | null;
   label: string;
+  priceOverride: number | null;
   stock: number;
   isActive: boolean;
   createdAt: string;
@@ -19,6 +20,7 @@ export interface AdminProductVariant {
 export interface AdminProductImage {
   id: string;
   url: string;
+  color: string | null;
   isPrimary: boolean;
   sortOrder: number;
 }
@@ -121,6 +123,13 @@ export const variantFormSchema = z
       .max(120, 'La etiqueta no puede superar los 120 caracteres')
       .optional()
       .or(z.literal('')),
+    priceOverride: z
+      .number({ error: 'Ingresa un precio entero válido en COP' })
+      .int('El precio debe ser un número entero en COP')
+      .min(100, 'El precio mínimo es $100 COP')
+      .max(1_000_000_000, 'El precio supera el límite permitido')
+      .nullable()
+      .optional(),
     stock: z
       .number({ error: 'Ingresa una cantidad entera de stock' })
       .int('El stock debe ser un número entero')
@@ -167,4 +176,22 @@ export function hasConfiguredDiscount(
     product.salePrice > 0 &&
     product.salePrice < product.basePrice;
   return validPercent || validSalePrice;
+}
+
+/** Extrae los colores/opciones únicos configurados en las variantes de un producto. */
+export function getProductDistinctColors(
+  product: Pick<AdminProductItem, 'variants'>,
+): string[] {
+  const seen = new Set<string>();
+  const colors: string[] = [];
+  for (const variant of product.variants) {
+    const trimmed = variant.color?.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      colors.push(trimmed);
+    }
+  }
+  return colors;
 }

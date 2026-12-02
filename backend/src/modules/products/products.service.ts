@@ -93,11 +93,22 @@ export class ProductsService {
       );
     }
 
+    const priceOverride = dto.priceOverride ?? null;
+    if (
+      priceOverride !== null &&
+      (!Number.isInteger(priceOverride) || priceOverride < 100)
+    ) {
+      throw AppError.badRequest(
+        'El precio propio de la variante debe ser un entero en COP mayor o igual a $100',
+      );
+    }
+
     return {
       sku,
       color,
       size,
       label,
+      priceOverride,
       stock: dto.stock,
     };
   }
@@ -402,7 +413,11 @@ export class ProductsService {
    * Valida magic bytes, sube la imagen directo a Cloudflare R2 y registra la URL en PostgreSQL.
    * Si falla el guardado en DB, aplica borrado compensatorio en R2 para evitar objetos huérfanos.
    */
-  async uploadImage(productId: string, fileBuffer: Buffer) {
+  async uploadImage(
+    productId: string,
+    fileBuffer: Buffer,
+    color?: string | null,
+  ) {
     const product = await this.getById(productId);
 
     if (product.images.length >= MAX_PRODUCT_IMAGES) {
@@ -424,6 +439,7 @@ export class ProductsService {
       );
     }
 
+    const normalizedColor = color?.trim() || null;
     const optimized = await this.imageOptimizer(fileBuffer);
 
     const r2Key = `products/${productId}/${randomUUID()}.${optimized.extension}`;
@@ -443,6 +459,7 @@ export class ProductsService {
         productId,
         url: uploaded.url,
         r2Key: uploaded.key,
+        color: normalizedColor,
         isPrimary: product.images.length === 0,
         sortOrder: maxSortOrder + 1,
       });
@@ -456,6 +473,18 @@ export class ProductsService {
       });
       throw error;
     }
+  }
+
+  /** Asocia o quita el color/opción de una imagen para enlazarla con variantes en tienda. */
+  async updateImageColor(
+    productId: string,
+    imageId: string,
+    color: string | null,
+  ) {
+    await this.getOwnedImageOrThrow(productId, imageId);
+    const normalizedColor = color?.trim() || null;
+    await this.productsRepo.updateImageColor(imageId, normalizedColor);
+    return this.productsRepo.findImagesByProductId(productId);
   }
 
   async setPrimaryImage(productId: string, imageId: string) {

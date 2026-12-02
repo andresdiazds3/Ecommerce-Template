@@ -131,9 +131,13 @@ export const adminProductsApi = {
   async uploadImage(
     productId: string,
     file: File,
+    color?: string | null,
   ): Promise<{ image: AdminProductImage; images: AdminProductImage[] }> {
     const formData = new FormData();
     formData.append('image', file);
+    if (color?.trim()) {
+      formData.append('color', color.trim());
+    }
 
     const { data } = await httpClient.post<
       ApiEnvelope<{ image: AdminProductImage; images: AdminProductImage[] }>
@@ -141,6 +145,17 @@ export const adminProductsApi = {
       timeout: 30_000,
     });
     return data.data;
+  },
+
+  async updateImageColor(
+    productId: string,
+    imageId: string,
+    color: string | null,
+  ): Promise<AdminProductImage[]> {
+    const { data } = await httpClient.patch<
+      ApiEnvelope<{ images: AdminProductImage[] }>
+    >(`/api/admin/products/${productId}/images/${imageId}`, { color });
+    return data.data.images;
   },
 
   async setPrimaryImage(

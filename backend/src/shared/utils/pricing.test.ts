@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { calculateEffectivePrice } from './pricing.js';
+import {
+  calculateEffectivePrice,
+  calculateVariantEffectivePrice,
+} from './pricing.js';
 
 describe('calculateEffectivePrice (HU-08)', () => {
   it('devuelve basePrice sin descuento cuando isOnSale es false', () => {
@@ -103,5 +106,32 @@ describe('calculateEffectivePrice (HU-08)', () => {
         isOnSale: true,
       }).hasActiveDiscount,
     ).toBe(false);
+  });
+
+  it('calcula precio efectivo usando priceOverride de variante o heredando basePrice', () => {
+    const coffeeProduct = {
+      basePrice: 28000,
+      discountPercent: 10,
+      salePrice: null,
+      isOnSale: true,
+    };
+
+    // Sin priceOverride: hereda basePrice del producto (ropa)
+    expect(calculateVariantEffectivePrice(coffeeProduct, null)).toEqual({
+      basePrice: 28000,
+      effectivePrice: 25200,
+      discountAmount: 2800,
+      discountPercent: 10,
+      hasActiveDiscount: true,
+    });
+
+    // Con priceOverride (ej. bolsa 500g = $50.000): aplica el 10% sobre $50.000
+    expect(calculateVariantEffectivePrice(coffeeProduct, 50000)).toEqual({
+      basePrice: 50000,
+      effectivePrice: 45000,
+      discountAmount: 5000,
+      discountPercent: 10,
+      hasActiveDiscount: true,
+    });
   });
 });

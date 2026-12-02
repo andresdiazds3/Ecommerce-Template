@@ -87,3 +87,25 @@ export function calculateEffectivePrice(
     hasActiveDiscount: false,
   };
 }
+
+/**
+ * Calcula el precio efectivo para una variante específica en COP.
+ * Si la variante define `priceOverride` (ej. café 500g vs 1kg), se usa como precio base;
+ * si es `null` (ej. ropa en tallas S/M/L), hereda `product.basePrice`.
+ */
+export function calculateVariantEffectivePrice(
+  product: PricingInput,
+  variantPriceOverride?: number | null,
+): EffectivePriceResult {
+  const effectiveBase =
+    typeof variantPriceOverride === 'number' &&
+    Number.isInteger(variantPriceOverride) &&
+    variantPriceOverride > 0
+      ? variantPriceOverride
+      : product.basePrice;
+
+  return calculateEffectivePrice({
+    ...product,
+    basePrice: effectiveBase,
+  });
+}

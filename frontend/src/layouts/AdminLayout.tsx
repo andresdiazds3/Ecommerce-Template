@@ -139,7 +139,7 @@ export function AdminLayout() {
 
       {/* Área principal */}
       <main className="flex-1 px-4 py-8 sm:px-8 lg:px-10">
-        <div className="mx-auto max-w-5xl">
+        <div className="mx-auto max-w-6xl">
           <Outlet />
         </div>
       </main>

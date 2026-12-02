@@ -1,7 +1,6 @@
 import {
   Badge,
   Button,
-  Card,
   Divider,
   SegmentedControl,
   SegmentedControlItem,
@@ -121,9 +120,8 @@ export function ProductDiscountPanel({
   }
 
   return (
-    <Card elevation="low" padding={5} width="100%">
-      <div className="space-y-5">
-        <div className="flex items-start justify-between gap-3">
+    <div className="space-y-5">
+      <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black text-white">
               <Percent className="h-4 w-4" />
@@ -245,7 +243,6 @@ export function ProductDiscountPanel({
             ) : null}
           </div>
         </form>
-      </div>
-    </Card>
+    </div>
   );
 }

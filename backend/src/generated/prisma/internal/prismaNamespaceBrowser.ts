@@ -143,6 +143,7 @@ export const ProductImageScalarFieldEnum = {
   productId: 'productId',
   url: 'url',
   r2Key: 'r2Key',
+  color: 'color',
   isPrimary: 'isPrimary',
   sortOrder: 'sortOrder',
   createdAt: 'createdAt'
@@ -158,6 +159,7 @@ export const ProductVariantScalarFieldEnum = {
   color: 'color',
   size: 'size',
   label: 'label',
+  priceOverride: 'priceOverride',
   stock: 'stock',
   isActive: 'isActive',
   createdAt: 'createdAt',

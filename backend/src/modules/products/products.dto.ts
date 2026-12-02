@@ -25,12 +25,19 @@ const optionalShortText = (max: number, label: string) =>
     .optional()
     .or(z.literal(''));
 
+const priceCopSchema = z
+  .number({ error: 'El precio debe ser un número entero en COP' })
+  .int('El precio debe ser un entero en COP sin decimales')
+  .min(100, 'El precio mínimo es $100 COP')
+  .max(1_000_000_000, 'El precio supera el límite permitido');
+
 export const variantPayloadSchema = z
   .object({
     sku: skuSchema,
     color: optionalShortText(50, 'El color'),
     size: optionalShortText(50, 'La talla'),
     label: optionalShortText(120, 'La etiqueta'),
+    priceOverride: priceCopSchema.nullable().optional(),
     stock: stockSchema,
   })
   .refine(
@@ -49,11 +56,7 @@ export const updateProductSchema = z.object({
     .min(2, 'El nombre debe tener al menos 2 caracteres')
     .max(140, 'El nombre no puede superar los 140 caracteres'),
   description: optionalShortText(2000, 'La descripción'),
-  basePrice: z
-    .number({ error: 'El precio base debe ser un número entero en COP' })
-    .int('El precio base debe ser un entero en COP sin decimales')
-    .min(100, 'El precio base mínimo es $100 COP')
-    .max(1_000_000_000, 'El precio base supera el límite permitido'),
+  basePrice: priceCopSchema,
 });
 
 export const createProductSchema = updateProductSchema.extend({
@@ -112,6 +115,10 @@ export const updateProductDiscountSchema = z
     },
   );
 
+export const updateProductImageSchema = z.object({
+  color: optionalShortText(50, 'El color').nullable(),
+});
+
 export const adminProductsQuerySchema = z.object({
   search: z.string().trim().max(120).optional(),
   categoryId: z.string().uuid('Categoría inválida').optional().or(z.literal('')),
@@ -125,6 +132,7 @@ export type UpdateProductDto = z.infer<typeof updateProductSchema>;
 export type UpdateStatusDto = z.infer<typeof updateStatusSchema>;
 export type UpdateVariantStockDto = z.infer<typeof updateVariantStockSchema>;
 export type UpdateProductDiscountDto = z.infer<typeof updateProductDiscountSchema>;
+export type UpdateProductImageDto = z.infer<typeof updateProductImageSchema>;
 export type AdminProductsQueryDto = z.infer<typeof adminProductsQuerySchema>;
 
 // Tipos de datos normalizados para la capa de persistencia (Service -> Repository)
@@ -153,6 +161,7 @@ export interface VariantWriteData {
   color: string | null;
   size: string | null;
   label: string;
+  priceOverride: number | null;
   stock: number;
 }
 
@@ -162,6 +171,7 @@ export interface CreateProductImageData {
   productId: string;
   url: string;
   r2Key: string;
+  color: string | null;
   isPrimary: boolean;
   sortOrder: number;
 }

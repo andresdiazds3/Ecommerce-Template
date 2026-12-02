@@ -2,6 +2,8 @@ import type { Request, Response } from 'express';
 import { AppError } from '../../shared/errors/AppError.js';
 import {
   adminProductsQuerySchema,
+  updateProductImageSchema,
+  type UpdateProductImageDto,
   type UpdateStatusDto,
   type UpdateVariantStockDto,
 } from './products.dto.js';
@@ -109,11 +111,28 @@ export class ProductsController {
     if (!req.file) {
       throw AppError.badRequest('Debes adjuntar un archivo en el campo "image"');
     }
+    const rawColor =
+      typeof req.body?.color === 'string' ? req.body.color : null;
+    const { color } = updateProductImageSchema.parse({ color: rawColor });
+
     const result = await this.productsService.uploadImage(
       productId,
       req.file.buffer,
+      color,
     );
     res.status(201).json({ success: true, data: result });
+  };
+
+  updateImageColor = async (req: Request, res: Response): Promise<void> => {
+    const productId = String(req.params['id']);
+    const imageId = String(req.params['imageId']);
+    const { color } = req.body as UpdateProductImageDto;
+    const images = await this.productsService.updateImageColor(
+      productId,
+      imageId,
+      color ?? null,
+    );
+    res.status(200).json({ success: true, data: { images } });
   };
 
   setPrimaryImage = async (req: Request, res: Response): Promise<void> => {

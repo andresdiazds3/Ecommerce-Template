@@ -11,6 +11,7 @@ import {
   imageParamsSchema,
   productIdParamSchema,
   updateProductDiscountSchema,
+  updateProductImageSchema,
   updateProductSchema,
   updateStatusSchema,
   updateVariantStockSchema,
@@ -91,6 +92,11 @@ adminProductsRouter.post(
   validate({ params: productIdParamSchema }),
   uploadSingleImage,
   productsController.uploadImage,
+);
+adminProductsRouter.patch(
+  '/:id/images/:imageId',
+  validate({ params: imageParamsSchema, body: updateProductImageSchema }),
+  productsController.updateImageColor,
 );
 adminProductsRouter.patch(
   '/:id/images/:imageId/primary',

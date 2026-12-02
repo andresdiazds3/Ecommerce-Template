@@ -1,5 +1,14 @@
-import { Badge, Card, Selector, TextInput } from '@astryxdesign/core';
-import { Search } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  Divider,
+  Pagination,
+  Selector,
+  TextInput,
+} from '@astryxdesign/core';
+import { Plus, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { adminCategoriesApi } from '@/features/admin/categories/api/adminCategories.api';
 import type { AdminCategoryItem } from '@/features/admin/categories/dto/adminCategories.dto';
@@ -7,10 +16,7 @@ import { adminProductsApi } from '@/features/admin/products/api/adminProducts.ap
 import { ProductDiscountPanel } from '@/features/admin/products/components/ProductDiscountPanel';
 import { ProductFormCard } from '@/features/admin/products/components/ProductFormCard';
 import { ProductImagesPanel } from '@/features/admin/products/components/ProductImagesPanel';
-import {
-  ProductListItem,
-  type AdminProductPanelMode,
-} from '@/features/admin/products/components/ProductListItem';
+import { ProductListItem } from '@/features/admin/products/components/ProductListItem';
 import { ProductVariantsPanel } from '@/features/admin/products/components/ProductVariantsPanel';
 import {
   getActiveProductStock,
@@ -27,9 +33,25 @@ import { AlertBanner } from '@/shared/components/ui/AlertBanner';
 import { formatCOP } from '@/shared/utils/currency';
 
 const ALL_CATEGORIES = '__ALL__';
+const STATUS_FILTER_OPTIONS = [
+  { value: 'all', label: 'Todos los estados' },
+  { value: 'active', label: 'Solo activos' },
+  { value: 'inactive', label: 'Solo inactivos' },
+  { value: 'onSale', label: 'En oferta' },
+  { value: 'outOfStock', label: 'Sin stock (0 uds.)' },
+];
+
+type ActiveModal =
+  | { type: 'form'; product: AdminProductItem | null }
+  | { type: 'images'; productId: string }
+  | { type: 'discount'; productId: string }
+  | { type: 'delete'; product: AdminProductItem }
+  | null;
 
 /**
- * CRUD administrativo de productos, variantes, descuentos e imágenes R2 (HU-07..HU-09).
+ * CRUD administrativo de productos en formato de filas a ancho completo,
+ * con buscador, filtros, desprendible inline de variantes, modales emergentes
+ * (crear/editar, fotos, oferta y confirmación de borrado) y paginación Astryx.
  */
 export function AdminProductsPage() {
   const [products, setProducts] = useState<AdminProductItem[]>([]);
@@ -41,18 +63,19 @@ export function AdminProductsPage() {
     text: string;
   } | null>(null);
 
-  // Filtros locales rápidos
+  // Filtros y paginación
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState(ALL_CATEGORIES);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
-  // Estado de edición y panel contextual activo (variantes, oferta o imágenes)
-  const [editingProduct, setEditingProduct] = useState<AdminProductItem | null>(
-    null,
-  );
-  const [activePanel, setActivePanel] = useState<{
-    productId: string;
-    mode: AdminProductPanelMode;
-  } | null>(null);
+  // Desprendible inline de variantes + modales emergentes
+  const [expandedVariantsProductId, setExpandedVariantsProductId] = useState<
+    string | null
+  >(null);
+  const [activeModal, setActiveModal] = useState<ActiveModal>(null);
+
   const [isSavingProduct, setIsSavingProduct] = useState(false);
   const [isSavingDiscount, setIsSavingDiscount] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
@@ -81,14 +104,6 @@ export function AdminProductsPage() {
     };
   }, []);
 
-  const panelProduct = useMemo(
-    () =>
-      activePanel
-        ? (products.find((p) => p.id === activePanel.productId) ?? null)
-        : null,
-    [products, activePanel],
-  );
-
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return products.filter((product) => {
@@ -98,17 +113,40 @@ export function AdminProductsPage() {
       ) {
         return false;
       }
+
+      if (statusFilter === 'active' && !product.isActive) return false;
+      if (statusFilter === 'inactive' && product.isActive) return false;
+      if (statusFilter === 'onSale' && !product.pricing.hasActiveDiscount) {
+        return false;
+      }
+      if (
+        statusFilter === 'outOfStock' &&
+        getActiveProductStock(product) > 0
+      ) {
+        return false;
+      }
+
       if (!q) return true;
       const matchesProduct =
         product.name.toLowerCase().includes(q) ||
         product.slug.toLowerCase().includes(q);
       const matchesVariant = product.variants.some(
         (v) =>
-          v.sku.toLowerCase().includes(q) || v.label.toLowerCase().includes(q),
+          v.sku.toLowerCase().includes(q) ||
+          v.label.toLowerCase().includes(q) ||
+          (v.color?.toLowerCase().includes(q) ?? false),
       );
       return matchesProduct || matchesVariant;
     });
-  }, [products, searchQuery, categoryFilter]);
+  }, [products, searchQuery, categoryFilter, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const paginatedProducts = filteredProducts.slice(
+    startIndex,
+    startIndex + pageSize,
+  );
 
   const categoryFilterOptions = useMemo(
     () => [
@@ -118,18 +156,54 @@ export function AdminProductsPage() {
     [categories],
   );
 
+  const modalImagesProduct = useMemo(
+    () =>
+      activeModal?.type === 'images'
+        ? (products.find((p) => p.id === activeModal.productId) ?? null)
+        : null,
+    [products, activeModal],
+  );
+
+  const modalDiscountProduct = useMemo(
+    () =>
+      activeModal?.type === 'discount'
+        ? (products.find((p) => p.id === activeModal.productId) ?? null)
+        : null,
+    [products, activeModal],
+  );
+
   function replaceProduct(updated: AdminProductItem) {
     setProducts((prev) =>
       prev.map((item) => (item.id === updated.id ? updated : item)),
     );
   }
 
-  function togglePanel(productId: string, mode: AdminProductPanelMode) {
-    setActivePanel((prev) =>
-      prev?.productId === productId && prev.mode === mode
-        ? null
-        : { productId, mode },
+  function handleToggleVariants(productId: string) {
+    setExpandedVariantsProductId((prev) =>
+      prev === productId ? null : productId,
     );
+  }
+
+  function openCreateDialog() {
+    setFeedback(null);
+    setActiveModal({ type: 'form', product: null });
+  }
+
+  function openEditDialog(product: AdminProductItem) {
+    setFeedback(null);
+    setActiveModal({ type: 'form', product });
+  }
+
+  function requestDeleteProduct(product: AdminProductItem) {
+    setFeedback(null);
+    if (hasProductOrders(product)) {
+      setFeedback({
+        variant: 'error',
+        text: `No puedes eliminar "${product.name}" porque tiene pedidos asociados. Desactívalo en su lugar.`,
+      });
+      return;
+    }
+    setActiveModal({ type: 'delete', product });
   }
 
   async function handleSaveProduct(
@@ -142,7 +216,7 @@ export function AdminProductsPage() {
       if (editingId) {
         const updated = await adminProductsApi.update(editingId, values);
         replaceProduct(updated);
-        setEditingProduct(null);
+        setActiveModal(null);
         setFeedback({
           variant: 'success',
           text: `Producto "${updated.name}" actualizado (${formatCOP(updated.basePrice)}).`,
@@ -150,10 +224,12 @@ export function AdminProductsPage() {
       } else {
         const created = await adminProductsApi.create(values);
         setProducts((prev) => [created, ...prev]);
-        setActivePanel({ productId: created.id, mode: 'variants' });
+        setPage(1);
+        setActiveModal(null);
+        setExpandedVariantsProductId(created.id);
         setFeedback({
           variant: 'success',
-          text: `Producto "${created.name}" creado. Ahora puedes agregar sus variantes y stock.`,
+          text: `Producto "${created.name}" creado. Agrega sus variantes y stock debajo.`,
         });
       }
       return true;
@@ -187,23 +263,16 @@ export function AdminProductsPage() {
     }
   }
 
-  async function handleDeleteProduct(product: AdminProductItem) {
+  async function handleConfirmDeleteProduct(product: AdminProductItem) {
     setFeedback(null);
-
-    if (hasProductOrders(product)) {
-      setFeedback({
-        variant: 'error',
-        text: `No puedes eliminar "${product.name}" porque tiene pedidos asociados. Desactívalo en su lugar.`,
-      });
-      return;
-    }
-
     setBusyProductId(product.id);
     try {
       const res = await adminProductsApi.remove(product.id);
       setProducts((prev) => prev.filter((item) => item.id !== product.id));
-      if (editingProduct?.id === product.id) setEditingProduct(null);
-      if (activePanel?.productId === product.id) setActivePanel(null);
+      if (expandedVariantsProductId === product.id) {
+        setExpandedVariantsProductId(null);
+      }
+      setActiveModal(null);
       setFeedback({ variant: 'success', text: res.message });
     } catch (error) {
       setFeedback({ variant: 'error', text: extractApiErrorMessage(error) });
@@ -225,6 +294,7 @@ export function AdminProductsPage() {
         ? `Oferta activa en "${updated.name}": ${formatCOP(updated.pricing.effectivePrice)} (-${updated.pricing.discountPercent}%).`
         : `Oferta desactivada para "${updated.name}". Precio vigente: ${formatCOP(updated.basePrice)}.`;
       setFeedback({ variant: 'success', text: summary });
+      setActiveModal(null);
       return true;
     } catch (error) {
       setFeedback({ variant: 'error', text: extractApiErrorMessage(error) });
@@ -414,15 +484,16 @@ export function AdminProductsPage() {
   async function handleUploadImage(
     productId: string,
     file: File,
+    color?: string | null,
   ): Promise<boolean> {
     setFeedback(null);
     setIsUploadingImage(true);
     try {
-      const result = await adminProductsApi.uploadImage(productId, file);
+      const result = await adminProductsApi.uploadImage(productId, file, color);
       replaceImagesInProduct(productId, result.images);
       setFeedback({
         variant: 'success',
-        text: 'Imagen subida correctamente a Cloudflare R2.',
+        text: 'Imagen optimizada a WebP y subida a Cloudflare R2.',
       });
       return true;
     } catch (error) {
@@ -430,6 +501,33 @@ export function AdminProductsPage() {
       return false;
     } finally {
       setIsUploadingImage(false);
+    }
+  }
+
+  async function handleUpdateImageColor(
+    productId: string,
+    imageId: string,
+    color: string | null,
+  ) {
+    setFeedback(null);
+    setBusyImageId(imageId);
+    try {
+      const images = await adminProductsApi.updateImageColor(
+        productId,
+        imageId,
+        color,
+      );
+      replaceImagesInProduct(productId, images);
+      setFeedback({
+        variant: 'success',
+        text: color
+          ? `Imagen asociada al color "${color}".`
+          : 'Imagen configurada como foto general.',
+      });
+    } catch (error) {
+      setFeedback({ variant: 'error', text: extractApiErrorMessage(error) });
+    } finally {
+      setBusyImageId(null);
     }
   }
 
@@ -476,18 +574,22 @@ export function AdminProductsPage() {
     0,
   );
 
+  const rangeStart = filteredProducts.length === 0 ? 0 : startIndex + 1;
+  const rangeEnd = Math.min(startIndex + pageSize, filteredProducts.length);
+
   return (
-    <div className="space-y-8">
-      {/* Encabezado y métricas rápidas */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6">
+      {/* Encabezado + métricas + CTA principal */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-950">
             Productos e Inventario
           </h1>
           <p className="mt-1 text-sm text-zinc-600">
-            Administra el catálogo en COP, configura variantes por color/talla/SKU, descuentos, fotos R2 y stock.
+            Administra el catálogo en COP, despliega variantes por producto y gestiona fotos y ofertas en ventanas emergentes.
           </p>
         </div>
+
         <div className="flex flex-wrap items-center gap-2">
           <Badge
             label={`${activeProductsCount} activo${activeProductsCount === 1 ? '' : 's'}`}
@@ -497,7 +599,14 @@ export function AdminProductsPage() {
             label={`${onSaleProductsCount} en oferta`}
             variant={onSaleProductsCount > 0 ? 'info' : 'neutral'}
           />
-          <Badge label={`${totalStockUnits} uds. en stock`} variant="success" />
+          <Badge label={`${totalStockUnits} uds.`} variant="success" />
+          <Button
+            label="Nuevo producto"
+            variant="primary"
+            size="md"
+            icon={<Plus className="h-4 w-4" />}
+            onClick={openCreateDialog}
+          />
         </div>
       </div>
 
@@ -505,125 +614,271 @@ export function AdminProductsPage() {
         <AlertBanner variant={feedback.variant} message={feedback.text} />
       ) : null}
 
-      {/* Panel contextual del producto seleccionado */}
-      {panelProduct && activePanel?.mode === 'variants' ? (
-        <ProductVariantsPanel
-          key={`variants-${panelProduct.id}`}
-          product={panelProduct}
-          busyVariantId={busyVariantId}
-          isSavingVariant={isSavingVariant}
-          onSaveVariant={handleSaveVariant}
-          onUpdateStock={handleUpdateStock}
-          onToggleVariantStatus={handleToggleVariantStatus}
-          onDeleteVariant={handleDeleteVariant}
-          onClose={() => setActivePanel(null)}
-        />
-      ) : null}
+      {/* Barra de búsqueda y filtros */}
+      <Card elevation="low" padding={4} width="100%">
+        <div className="grid gap-3 md:grid-cols-12">
+          <div className="md:col-span-6">
+            <TextInput
+              label="Buscar por nombre, slug, SKU o color"
+              size="md"
+              width="100%"
+              startIcon={<Search className="h-4 w-4 text-zinc-400" />}
+              value={searchQuery}
+              onChange={(val) => {
+                setSearchQuery(val);
+                setPage(1);
+              }}
+              placeholder="Ej. Camiseta, CAM-NEG-M o Blanco"
+            />
+          </div>
+          <div className="md:col-span-3">
+            <Selector
+              label="Categoría"
+              size="md"
+              width="100%"
+              options={categoryFilterOptions}
+              value={categoryFilter}
+              onChange={(val) => {
+                setCategoryFilter(val);
+                setPage(1);
+              }}
+            />
+          </div>
+          <div className="md:col-span-3">
+            <Selector
+              label="Estado"
+              size="md"
+              width="100%"
+              options={STATUS_FILTER_OPTIONS}
+              value={statusFilter}
+              onChange={(val) => {
+                setStatusFilter(val);
+                setPage(1);
+              }}
+            />
+          </div>
+        </div>
+      </Card>
 
-      {panelProduct && activePanel?.mode === 'discount' ? (
-        <ProductDiscountPanel
-          key={`discount-${panelProduct.id}-${panelProduct.basePrice}`}
-          product={panelProduct}
-          isSaving={isSavingDiscount}
-          onSaveDiscount={handleSaveDiscount}
-          onClose={() => setActivePanel(null)}
-        />
-      ) : null}
+      {/* Listado de productos en filas a ancho completo */}
+      <Card elevation="low" padding={0} width="100%">
+        {loadError ? (
+          <div className="p-4">
+            <AlertBanner variant="error" message={loadError} />
+          </div>
+        ) : null}
 
-      {panelProduct && activePanel?.mode === 'images' ? (
-        <ProductImagesPanel
-          key={`images-${panelProduct.id}`}
-          product={panelProduct}
-          isUploading={isUploadingImage}
-          busyImageId={busyImageId}
-          onUploadImage={handleUploadImage}
-          onSetPrimaryImage={handleSetPrimaryImage}
-          onDeleteImage={handleDeleteImage}
-          onClose={() => setActivePanel(null)}
-        />
-      ) : null}
+        {isLoading ? (
+          <p className="py-12 text-center text-sm text-zinc-500">
+            Cargando productos...
+          </p>
+        ) : paginatedProducts.length === 0 ? (
+          <div className="space-y-3 py-12 text-center">
+            <p className="text-sm text-zinc-500">
+              {products.length === 0
+                ? 'Aún no tienes productos creados en el catálogo.'
+                : 'No se encontraron productos con los filtros aplicados.'}
+            </p>
+            {products.length === 0 ? (
+              <Button
+                label="Crear primer producto"
+                variant="primary"
+                size="md"
+                icon={<Plus className="h-4 w-4" />}
+                onClick={openCreateDialog}
+              />
+            ) : null}
+          </div>
+        ) : (
+          <>
+            <div className="divide-y divide-zinc-200">
+              {paginatedProducts.map((product) => {
+                const isExpanded = expandedVariantsProductId === product.id;
+                return (
+                  <ProductListItem
+                    key={product.id}
+                    product={product}
+                    isBusy={busyProductId === product.id}
+                    isVariantsExpanded={isExpanded}
+                    onToggleVariants={handleToggleVariants}
+                    onOpenImages={(productId) =>
+                      setActiveModal({ type: 'images', productId })
+                    }
+                    onOpenDiscount={(productId) =>
+                      setActiveModal({ type: 'discount', productId })
+                    }
+                    onQuickToggleSale={handleQuickToggleSale}
+                    onEdit={openEditDialog}
+                    onToggleStatus={handleToggleProductStatus}
+                    onRequestDelete={requestDeleteProduct}
+                    expandedContent={
+                      isExpanded ? (
+                        <ProductVariantsPanel
+                          key={`variants-${product.id}`}
+                          product={product}
+                          busyVariantId={busyVariantId}
+                          isSavingVariant={isSavingVariant}
+                          onSaveVariant={handleSaveVariant}
+                          onUpdateStock={handleUpdateStock}
+                          onToggleVariantStatus={handleToggleVariantStatus}
+                          onDeleteVariant={handleDeleteVariant}
+                          onClose={() => setExpandedVariantsProductId(null)}
+                        />
+                      ) : null
+                    }
+                  />
+                );
+              })}
+            </div>
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Formulario crear / editar producto */}
-        <div className="lg:col-span-5">
+            {/* Pie con contador y paginación Meta Astryx */}
+            <div className="flex flex-col items-center justify-between gap-3 border-t border-zinc-200 px-4 py-3 sm:flex-row sm:px-5">
+              <p className="text-xs text-zinc-500">
+                Mostrando {rangeStart}–{rangeEnd} de {filteredProducts.length}{' '}
+                producto{filteredProducts.length === 1 ? '' : 's'}
+              </p>
+
+              <Pagination
+                page={safePage}
+                totalItems={filteredProducts.length}
+                pageSize={pageSize}
+                pageSizeOptions={[10, 20, 50]}
+                onChange={(nextPage) => setPage(nextPage)}
+                onPageSizeChange={(nextSize) => {
+                  setPageSize(nextSize);
+                  setPage(1);
+                }}
+                size="sm"
+                label="Paginación de productos"
+              />
+            </div>
+          </>
+        )}
+      </Card>
+
+      {/* Modal 1: Crear / Editar producto */}
+      <Dialog
+        isOpen={activeModal?.type === 'form'}
+        onOpenChange={(open) => {
+          if (!open) setActiveModal(null);
+        }}
+        purpose="form"
+        width={540}
+        padding={5}
+      >
+        {activeModal?.type === 'form' ? (
           <ProductFormCard
-            key={editingProduct?.id ?? `new-${categories.length}`}
+            key={activeModal.product?.id ?? `new-${categories.length}`}
             categories={categories}
-            editingProduct={editingProduct}
+            editingProduct={activeModal.product}
             isSaving={isSavingProduct}
             onSubmit={handleSaveProduct}
-            onCancelEdit={() => setEditingProduct(null)}
+            onCancel={() => setActiveModal(null)}
           />
-        </div>
+        ) : null}
+      </Dialog>
 
-        {/* Listado y filtros de productos */}
-        <div className="lg:col-span-7">
-          <Card elevation="low" padding={5} width="100%">
-            <div className="space-y-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                <div className="flex-1">
-                  <TextInput
-                    label="Buscar por nombre, slug o SKU"
-                    size="md"
-                    width="100%"
-                    startIcon={<Search className="h-4 w-4 text-zinc-400" />}
-                    value={searchQuery}
-                    onChange={setSearchQuery}
-                    placeholder="Ej. Camiseta o CAM-NEG-M"
-                  />
-                </div>
-                <div className="w-full sm:w-52">
-                  <Selector
-                    label="Categoría"
-                    size="md"
-                    width="100%"
-                    options={categoryFilterOptions}
-                    value={categoryFilter}
-                    onChange={(val) => setCategoryFilter(val)}
-                  />
-                </div>
+      {/* Modal 2: Galería de fotos (Cloudflare R2) */}
+      <Dialog
+        isOpen={Boolean(modalImagesProduct)}
+        onOpenChange={(open) => {
+          if (!open) setActiveModal(null);
+        }}
+        purpose="info"
+        width={780}
+        maxHeight="85dvh"
+        padding={5}
+      >
+        {modalImagesProduct ? (
+          <ProductImagesPanel
+            key={`images-${modalImagesProduct.id}`}
+            product={modalImagesProduct}
+            isUploading={isUploadingImage}
+            busyImageId={busyImageId}
+            onUploadImage={handleUploadImage}
+            onUpdateImageColor={handleUpdateImageColor}
+            onSetPrimaryImage={handleSetPrimaryImage}
+            onDeleteImage={handleDeleteImage}
+            onClose={() => setActiveModal(null)}
+          />
+        ) : null}
+      </Dialog>
+
+      {/* Modal 3: Configurar oferta / descuento */}
+      <Dialog
+        isOpen={Boolean(modalDiscountProduct)}
+        onOpenChange={(open) => {
+          if (!open) setActiveModal(null);
+        }}
+        purpose="form"
+        width={520}
+        padding={5}
+      >
+        {modalDiscountProduct ? (
+          <ProductDiscountPanel
+            key={`discount-${modalDiscountProduct.id}-${modalDiscountProduct.basePrice}`}
+            product={modalDiscountProduct}
+            isSaving={isSavingDiscount}
+            onSaveDiscount={handleSaveDiscount}
+            onClose={() => setActiveModal(null)}
+          />
+        ) : null}
+      </Dialog>
+
+      {/* Modal 4: Confirmación de eliminación */}
+      <Dialog
+        isOpen={activeModal?.type === 'delete'}
+        onOpenChange={(open) => {
+          if (!open) setActiveModal(null);
+        }}
+        purpose="info"
+        width={440}
+        padding={5}
+      >
+        {activeModal?.type === 'delete' ? (
+          <div className="space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white">
+                <Trash2 className="h-4 w-4" />
               </div>
-
-              {loadError ? (
-                <AlertBanner variant="error" message={loadError} />
-              ) : null}
-
-              {isLoading ? (
-                <p className="py-8 text-center text-sm text-zinc-500">
-                  Cargando productos...
+              <div>
+                <h2 className="text-base font-semibold text-zinc-950">
+                  Eliminar producto
+                </h2>
+                <p className="text-xs text-zinc-500">
+                  Esta acción no se puede deshacer
                 </p>
-              ) : filteredProducts.length === 0 ? (
-                <p className="py-8 text-center text-sm text-zinc-500">
-                  No se encontraron productos con los filtros actuales.
-                </p>
-              ) : (
-                <div className="divide-y divide-zinc-200">
-                  {filteredProducts.map((product) => (
-                    <ProductListItem
-                      key={product.id}
-                      product={product}
-                      isBusy={busyProductId === product.id}
-                      activePanelMode={
-                        activePanel?.productId === product.id
-                          ? activePanel.mode
-                          : null
-                      }
-                      onTogglePanel={togglePanel}
-                      onQuickToggleSale={handleQuickToggleSale}
-                      onEdit={(selected) => {
-                        setEditingProduct(selected);
-                        setFeedback(null);
-                      }}
-                      onToggleStatus={handleToggleProductStatus}
-                      onDelete={handleDeleteProduct}
-                    />
-                  ))}
-                </div>
-              )}
+              </div>
             </div>
-          </Card>
-        </div>
-      </div>
+
+            <Divider />
+
+            <p className="text-sm text-zinc-700">
+              ¿Seguro que deseas eliminar{' '}
+              <span className="font-semibold text-zinc-950">
+                {activeModal.product.name}
+              </span>
+              ? Se borrarán también sus variantes y sus fotos en Cloudflare R2.
+            </p>
+
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+              <Button
+                label="Cancelar"
+                variant="secondary"
+                size="md"
+                onClick={() => setActiveModal(null)}
+              />
+              <Button
+                label="Eliminar definitivamente"
+                variant="destructive"
+                size="md"
+                isLoading={busyProductId === activeModal.product.id}
+                onClick={() => handleConfirmDeleteProduct(activeModal.product)}
+              />
+            </div>
+          </div>
+        ) : null}
+      </Dialog>
     </div>
   );
 }

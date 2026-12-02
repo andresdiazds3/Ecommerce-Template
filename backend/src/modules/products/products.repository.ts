@@ -17,6 +17,7 @@ const variantInclude = {
 const productImageSelect = {
   id: true,
   url: true,
+  color: true,
   isPrimary: true,
   sortOrder: true,
 } as const;
@@ -267,6 +268,7 @@ export class ProductsRepository {
         productId: true,
         url: true,
         r2Key: true,
+        color: true,
         isPrimary: true,
         sortOrder: true,
       },
@@ -276,6 +278,18 @@ export class ProductsRepository {
   async createImage(data: CreateProductImageData, db: DbClient = prisma) {
     return db.productImage.create({
       data,
+      select: productImageSelect,
+    });
+  }
+
+  async updateImageColor(
+    imageId: string,
+    color: string | null,
+    db: DbClient = prisma,
+  ) {
+    return db.productImage.update({
+      where: { id: imageId },
+      data: { color },
       select: productImageSelect,
     });
   }

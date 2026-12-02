@@ -9,6 +9,7 @@ import {
   type VariantFormValues,
 } from '@/features/admin/products/dto/adminProducts.dto';
 import { FormField } from '@/shared/components/ui/FormField';
+import { formatCOP } from '@/shared/utils/currency';
 import { mapZodFieldErrors } from '@/shared/utils/zodErrors';
 
 interface ProductVariantsPanelProps {
@@ -54,6 +55,7 @@ export function ProductVariantsPanel({
   const [color, setColor] = useState('');
   const [size, setSize] = useState('');
   const [label, setLabel] = useState('');
+  const [priceOverrideInput, setPriceOverrideInput] = useState('');
   const [stockInput, setStockInput] = useState('0');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [stockDrafts, setStockDrafts] = useState<Record<string, string>>({});
@@ -64,6 +66,7 @@ export function ProductVariantsPanel({
     setColor('');
     setSize('');
     setLabel('');
+    setPriceOverrideInput('');
     setStockInput('0');
     setFieldErrors({});
   }
@@ -74,6 +77,9 @@ export function ProductVariantsPanel({
     setColor(variant.color ?? '');
     setSize(variant.size ?? '');
     setLabel(variant.label);
+    setPriceOverrideInput(
+      variant.priceOverride != null ? String(variant.priceOverride) : '',
+    );
     setStockInput(String(variant.stock));
     setFieldErrors({});
   }
@@ -84,12 +90,17 @@ export function ProductVariantsPanel({
 
     const cleanedStock = stockInput.replace(/[^\d]/g, '');
     const numericStock = cleanedStock ? Number.parseInt(cleanedStock, 10) : Number.NaN;
+    const cleanedPrice = priceOverrideInput.replace(/[^\d]/g, '');
+    const numericPriceOverride = cleanedPrice
+      ? Number.parseInt(cleanedPrice, 10)
+      : null;
 
     const parsed = variantFormSchema.safeParse({
       sku,
       color,
       size,
       label,
+      priceOverride: numericPriceOverride,
       stock: numericStock,
     });
 
@@ -155,7 +166,7 @@ export function ProductVariantsPanel({
             {editingVariantId ? 'Editar variante' : 'Agregar nueva variante'}
           </p>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             <FormField
               label="SKU único"
               name="sku"
@@ -172,6 +183,16 @@ export function ProductVariantsPanel({
               onChange={(val) => setStockInput(val.replace(/[^\d]/g, ''))}
               error={fieldErrors.stock}
               placeholder="0"
+            />
+            <FormField
+              label="Precio propio (COP)"
+              name="priceOverride"
+              isOptional
+              inputMode="numeric"
+              value={priceOverrideInput}
+              onChange={(val) => setPriceOverrideInput(val.replace(/[^\d]/g, ''))}
+              error={fieldErrors.priceOverride}
+              placeholder={`Vacío = ${formatCOP(product.basePrice)}`}
             />
           </div>
 
@@ -268,11 +289,20 @@ export function ProductVariantsPanel({
                         label={`${variant.stock} uds.`}
                         variant={stockBadgeVariant}
                       />
+                      {variant.priceOverride != null ? (
+                        <Badge
+                          label={formatCOP(variant.priceOverride)}
+                          variant="info"
+                        />
+                      ) : null}
                     </div>
                     <p className="font-mono text-xs text-zinc-500">
                       SKU: {variant.sku}
                       {variant.color ? ` · Color: ${variant.color}` : ''}
                       {variant.size ? ` · Talla: ${variant.size}` : ''}
+                      {variant.priceOverride == null
+                        ? ` · Hereda ${formatCOP(product.basePrice)}`
+                        : ''}
                     </p>
                   </div>
 
