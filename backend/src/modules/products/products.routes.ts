@@ -2,11 +2,13 @@ import { Router } from 'express';
 import { authenticate } from '../../shared/middlewares/auth.middleware.js';
 import { apiRateLimiter } from '../../shared/middlewares/rateLimit.middleware.js';
 import { requireRole } from '../../shared/middlewares/role.middleware.js';
+import { uploadSingleImage } from '../../shared/middlewares/upload.middleware.js';
 import { validate } from '../../shared/middlewares/validate.middleware.js';
 import { productsController } from './products.container.js';
 import {
   adminProductsQuerySchema,
   createProductSchema,
+  imageParamsSchema,
   productIdParamSchema,
   updateProductDiscountSchema,
   updateProductSchema,
@@ -81,6 +83,24 @@ adminProductsRouter.delete(
   '/:id/variants/:variantId',
   validate({ params: variantParamsSchema }),
   productsController.removeVariant,
+);
+
+// Gestión de galería de imágenes en Cloudflare R2 (HU-09)
+adminProductsRouter.post(
+  '/:id/images',
+  validate({ params: productIdParamSchema }),
+  uploadSingleImage,
+  productsController.uploadImage,
+);
+adminProductsRouter.patch(
+  '/:id/images/:imageId/primary',
+  validate({ params: imageParamsSchema }),
+  productsController.setPrimaryImage,
+);
+adminProductsRouter.delete(
+  '/:id/images/:imageId',
+  validate({ params: imageParamsSchema }),
+  productsController.removeImage,
 );
 
 export { adminProductsRouter };

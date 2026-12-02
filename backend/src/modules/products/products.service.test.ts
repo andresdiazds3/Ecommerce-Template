@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import type { IStorageProvider } from '../../shared/providers/storage/storage.interface.js';
+import type { ImageOptimizerFn } from '../../shared/utils/imageOptimizer.js';
 import type { CategoriesRepository } from '../categories/categories.repository.js';
 import type { ProductsRepository } from './products.repository.js';
 import { ProductsService } from './products.service.js';
@@ -62,6 +64,8 @@ describe('ProductsService (HU-07)', () => {
     Record<keyof CategoriesRepository, ReturnType<typeof vi.fn>>,
     'findById'
   >;
+  let storageProvider: Record<keyof IStorageProvider, ReturnType<typeof vi.fn>>;
+  let imageOptimizer: Mock<ImageOptimizerFn>;
   let service: ProductsService;
 
   beforeEach(() => {
@@ -87,15 +91,35 @@ describe('ProductsService (HU-07)', () => {
       updateVariantStock: vi.fn(),
       updateVariantStatus: vi.fn(),
       deleteVariantById: vi.fn(),
+      findImagesByProductId: vi.fn(),
+      findImageKeysByProductId: vi.fn().mockResolvedValue([]),
+      findImageById: vi.fn(),
+      createImage: vi.fn(),
+      unsetPrimaryImages: vi.fn(),
+      markImageAsPrimary: vi.fn(),
+      deleteImageById: vi.fn(),
     };
 
     categoriesRepo = {
       findById: vi.fn(),
     };
 
+    storageProvider = {
+      upload: vi.fn(),
+      delete: vi.fn().mockResolvedValue(undefined),
+    };
+
+    imageOptimizer = vi.fn<ImageOptimizerFn>(async (buf: Buffer) => ({
+      buffer: buf,
+      mimeType: 'image/webp',
+      extension: 'webp',
+    }));
+
     service = new ProductsService(
       productsRepo as unknown as ProductsRepository,
       categoriesRepo as unknown as CategoriesRepository,
+      storageProvider as unknown as IStorageProvider,
+      imageOptimizer,
     );
   });
 
@@ -474,5 +498,131 @@ describe('ProductsService (HU-07)', () => {
         basePrice: 65000,
       }),
     ).rejects.toMatchObject({ statusCode: 400, code: 'BAD_REQUEST' });
+  });
+
+  it('sube imagen válida a R2 marcando la primera como principal y realiza rollback si falla DB (HU-09)', async () => {
+    const validPng = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+    ]);
+    const savedImage = {
+      id: 'img-1',
+      url: 'https://pub-demo.r2.dev/products/prod-1/abc.webp',
+      isPrimary: true,
+      sortOrder: 0,
+    };
+
+    productsRepo.findById.mockResolvedValueOnce(buildProduct({ images: [] }));
+    storageProvider.upload.mockResolvedValueOnce({
+      key: 'products/prod-1/abc.webp',
+      url: savedImage.url,
+    });
+    productsRepo.createImage.mockResolvedValueOnce(savedImage);
+    productsRepo.findImagesByProductId.mockResolvedValueOnce([savedImage]);
+
+    const result = await service.uploadImage('prod-1', validPng);
+
+    expect(imageOptimizer).toHaveBeenCalledWith(validPng);
+    expect(storageProvider.upload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contentType: 'image/webp',
+        body: validPng,
+      }),
+    );
+    expect(productsRepo.createImage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        productId: 'prod-1',
+        isPrimary: true,
+        sortOrder: 0,
+      }),
+    );
+    expect(result.image.isPrimary).toBe(true);
+
+    // Si falla PostgreSQL tras subir a R2, ejecuta borrado compensatorio en R2
+    productsRepo.findById.mockResolvedValueOnce(buildProduct({ images: [] }));
+    storageProvider.upload.mockResolvedValueOnce({
+      key: 'products/prod-1/orphan.png',
+      url: 'https://pub-demo.r2.dev/products/prod-1/orphan.png',
+    });
+    productsRepo.createImage.mockRejectedValueOnce(new Error('DB failure'));
+
+    await expect(service.uploadImage('prod-1', validPng)).rejects.toThrow(
+      'DB failure',
+    );
+    expect(storageProvider.delete).toHaveBeenCalledWith(
+      'products/prod-1/orphan.png',
+    );
+  });
+
+  it('rechaza archivos falsificados o exceso de 10 imágenes en uploadImage (HU-09)', async () => {
+    productsRepo.findById.mockResolvedValueOnce(buildProduct({ images: [] }));
+    await expect(
+      service.uploadImage('prod-1', Buffer.from('<script>alert(1)</script>')),
+    ).rejects.toMatchObject({ statusCode: 400, code: 'BAD_REQUEST' });
+    expect(storageProvider.upload).not.toHaveBeenCalled();
+
+    const tenImages = Array.from({ length: 10 }, (_, idx) => ({
+      id: `img-${idx}`,
+      url: `https://pub-demo.r2.dev/${idx}.png`,
+      isPrimary: idx === 0,
+      sortOrder: idx,
+    }));
+    productsRepo.findById.mockResolvedValueOnce(
+      buildProduct({ images: tenImages }),
+    );
+    await expect(
+      service.uploadImage(
+        'prod-1',
+        Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 1, 2, 3, 4, 5, 6, 7]),
+      ),
+    ).rejects.toMatchObject({ statusCode: 400, code: 'BAD_REQUEST' });
+  });
+
+  it('borra imagen de R2 promoviendo la siguiente a principal y protege contra IDOR (HU-09)', async () => {
+    // Protección anti-IDOR entre productos
+    productsRepo.findImageById.mockResolvedValueOnce({
+      id: 'img-9',
+      productId: 'prod-other',
+      url: 'https://pub-demo.r2.dev/other.png',
+      r2Key: 'products/prod-other/other.png',
+      isPrimary: false,
+      sortOrder: 0,
+    });
+    await expect(service.removeImage('prod-1', 'img-9')).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'NOT_FOUND',
+    });
+    expect(storageProvider.delete).not.toHaveBeenCalled();
+
+    // Borrado de imagen principal -> elimina de R2 y promueve img-2
+    const nextImage = {
+      id: 'img-2',
+      url: 'https://pub-demo.r2.dev/products/prod-1/2.png',
+      isPrimary: false,
+      sortOrder: 1,
+    };
+    productsRepo.findImageById.mockResolvedValueOnce({
+      id: 'img-1',
+      productId: 'prod-1',
+      url: 'https://pub-demo.r2.dev/products/prod-1/1.png',
+      r2Key: 'products/prod-1/1.png',
+      isPrimary: true,
+      sortOrder: 0,
+    });
+    productsRepo.deleteImageById.mockResolvedValueOnce(undefined);
+    productsRepo.findImagesByProductId
+      .mockResolvedValueOnce([nextImage])
+      .mockResolvedValueOnce([{ ...nextImage, isPrimary: true }]);
+    productsRepo.markImageAsPrimary.mockResolvedValueOnce({
+      ...nextImage,
+      isPrimary: true,
+    });
+
+    const removed = await service.removeImage('prod-1', 'img-1');
+    expect(storageProvider.delete).toHaveBeenCalledWith('products/prod-1/1.png');
+    expect(productsRepo.markImageAsPrimary).toHaveBeenCalledWith(
+      'img-2',
+      'mock-tx',
+    );
+    expect(removed.images[0]?.isPrimary).toBe(true);
   });
 });

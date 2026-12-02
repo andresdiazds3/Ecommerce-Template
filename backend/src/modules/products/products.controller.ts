@@ -1,5 +1,10 @@
 import type { Request, Response } from 'express';
-import { adminProductsQuerySchema } from './products.dto.js';
+import { AppError } from '../../shared/errors/AppError.js';
+import {
+  adminProductsQuerySchema,
+  type UpdateStatusDto,
+  type UpdateVariantStockDto,
+} from './products.dto.js';
 import type { ProductsService } from './products.service.js';
 
 export class ProductsController {
@@ -31,7 +36,7 @@ export class ProductsController {
 
   updateStatus = async (req: Request, res: Response): Promise<void> => {
     const id = String(req.params['id']);
-    const { isActive } = req.body as { isActive: boolean };
+    const { isActive } = req.body as UpdateStatusDto;
     const product = await this.productsService.updateStatus(id, isActive);
     res.status(200).json({ success: true, data: { product } });
   };
@@ -68,7 +73,7 @@ export class ProductsController {
   updateVariantStock = async (req: Request, res: Response): Promise<void> => {
     const productId = String(req.params['id']);
     const variantId = String(req.params['variantId']);
-    const { stock } = req.body as { stock: number };
+    const { stock } = req.body as UpdateVariantStockDto;
     const variant = await this.productsService.updateVariantStock(
       productId,
       variantId,
@@ -80,7 +85,7 @@ export class ProductsController {
   updateVariantStatus = async (req: Request, res: Response): Promise<void> => {
     const productId = String(req.params['id']);
     const variantId = String(req.params['variantId']);
-    const { isActive } = req.body as { isActive: boolean };
+    const { isActive } = req.body as UpdateStatusDto;
     const variant = await this.productsService.updateVariantStatus(
       productId,
       variantId,
@@ -96,6 +101,35 @@ export class ProductsController {
       productId,
       variantId,
     );
+    res.status(200).json({ success: true, data: result });
+  };
+
+  uploadImage = async (req: Request, res: Response): Promise<void> => {
+    const productId = String(req.params['id']);
+    if (!req.file) {
+      throw AppError.badRequest('Debes adjuntar un archivo en el campo "image"');
+    }
+    const result = await this.productsService.uploadImage(
+      productId,
+      req.file.buffer,
+    );
+    res.status(201).json({ success: true, data: result });
+  };
+
+  setPrimaryImage = async (req: Request, res: Response): Promise<void> => {
+    const productId = String(req.params['id']);
+    const imageId = String(req.params['imageId']);
+    const images = await this.productsService.setPrimaryImage(
+      productId,
+      imageId,
+    );
+    res.status(200).json({ success: true, data: { images } });
+  };
+
+  removeImage = async (req: Request, res: Response): Promise<void> => {
+    const productId = String(req.params['id']);
+    const imageId = String(req.params['imageId']);
+    const result = await this.productsService.removeImage(productId, imageId);
     res.status(200).json({ success: true, data: result });
   };
 }

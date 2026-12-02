@@ -1,4 +1,14 @@
+import { randomUUID } from 'node:crypto';
 import { AppError } from '../../shared/errors/AppError.js';
+import type { IStorageProvider } from '../../shared/providers/storage/storage.interface.js';
+import {
+  optimizeProductImage,
+  type ImageOptimizerFn,
+} from '../../shared/utils/imageOptimizer.js';
+import {
+  detectImageFormat,
+  MAX_IMAGE_SIZE_BYTES,
+} from '../../shared/utils/imageValidation.js';
 import {
   calculateEffectivePrice,
   type PricingInput,
@@ -15,10 +25,14 @@ import type {
 } from './products.dto.js';
 import type { ProductsRepository } from './products.repository.js';
 
+const MAX_PRODUCT_IMAGES = 10;
+
 export class ProductsService {
   constructor(
     private readonly productsRepo: ProductsRepository,
     private readonly categoriesRepo: CategoriesRepository,
+    private readonly storageProvider: IStorageProvider,
+    private readonly imageOptimizer: ImageOptimizerFn = optimizeProductImage,
   ) {}
 
   private attachPricing<T extends PricingInput>(product: T) {
@@ -275,9 +289,19 @@ export class ProductsService {
     return this.attachPricing(updated);
   }
 
+  /** Verifica que la imagen exista y pertenezca al producto solicitado (previene IDOR). */
+  private async getOwnedImageOrThrow(productId: string, imageId: string) {
+    const existing = await this.productsRepo.findImageById(imageId);
+    if (!existing || existing.productId !== productId) {
+      throw AppError.notFound('Imagen no encontrada para este producto');
+    }
+    return existing;
+  }
+
   /**
    * Impide borrado físico cuando el producto tiene pedidos históricos asociados,
    * recomendando desactivarlo para preservar la trazabilidad comercial.
+   * Si se elimina, limpia también sus archivos multimedia en Cloudflare R2.
    */
   async remove(id: string) {
     await this.getById(id);
@@ -289,7 +313,15 @@ export class ProductsService {
       );
     }
 
+    const imageKeys = await this.productsRepo.findImageKeysByProductId(id);
     await this.productsRepo.deleteById(id);
+
+    if (imageKeys.length > 0) {
+      await Promise.allSettled(
+        imageKeys.map((img) => this.storageProvider.delete(img.r2Key)),
+      );
+    }
+
     return { message: 'Producto eliminado correctamente.' };
   }
 
@@ -364,5 +396,107 @@ export class ProductsService {
 
     await this.productsRepo.deleteVariantById(variantId);
     return { message: 'Variante eliminada correctamente.' };
+  }
+
+  /**
+   * Valida magic bytes, sube la imagen directo a Cloudflare R2 y registra la URL en PostgreSQL.
+   * Si falla el guardado en DB, aplica borrado compensatorio en R2 para evitar objetos huérfanos.
+   */
+  async uploadImage(productId: string, fileBuffer: Buffer) {
+    const product = await this.getById(productId);
+
+    if (product.images.length >= MAX_PRODUCT_IMAGES) {
+      throw AppError.badRequest(
+        `Un producto puede tener máximo ${MAX_PRODUCT_IMAGES} imágenes.`,
+      );
+    }
+
+    if (fileBuffer.length === 0 || fileBuffer.length > MAX_IMAGE_SIZE_BYTES) {
+      throw AppError.badRequest(
+        'El archivo está vacío o supera el límite permitido de 5 MB.',
+      );
+    }
+
+    const detected = detectImageFormat(fileBuffer);
+    if (!detected) {
+      throw AppError.badRequest(
+        'El archivo no corresponde a una imagen válida (JPG, PNG, WebP o AVIF).',
+      );
+    }
+
+    const optimized = await this.imageOptimizer(fileBuffer);
+
+    const r2Key = `products/${productId}/${randomUUID()}.${optimized.extension}`;
+    const uploaded = await this.storageProvider.upload({
+      key: r2Key,
+      body: optimized.buffer,
+      contentType: optimized.mimeType,
+    });
+
+    const maxSortOrder = product.images.reduce(
+      (max, img) => Math.max(max, img.sortOrder),
+      -1,
+    );
+
+    try {
+      const image = await this.productsRepo.createImage({
+        productId,
+        url: uploaded.url,
+        r2Key: uploaded.key,
+        isPrimary: product.images.length === 0,
+        sortOrder: maxSortOrder + 1,
+      });
+
+      const images = await this.productsRepo.findImagesByProductId(productId);
+      return { image, images };
+    } catch (error) {
+      // Compensación: evita dejar archivos huérfanos en R2 si falla PostgreSQL
+      await this.storageProvider.delete(uploaded.key).catch((cleanupError) => {
+        console.error('[R2 ROLLBACK ERROR]', uploaded.key, cleanupError);
+      });
+      throw error;
+    }
+  }
+
+  async setPrimaryImage(productId: string, imageId: string) {
+    const existing = await this.getOwnedImageOrThrow(productId, imageId);
+
+    if (existing.isPrimary) {
+      return this.productsRepo.findImagesByProductId(productId);
+    }
+
+    return this.productsRepo.runInTransaction(async (tx) => {
+      await this.productsRepo.unsetPrimaryImages(productId, tx);
+      await this.productsRepo.markImageAsPrimary(imageId, tx);
+      return this.productsRepo.findImagesByProductId(productId, tx);
+    });
+  }
+
+  /**
+   * Elimina el objeto físico en Cloudflare R2 y su registro en PostgreSQL.
+   * Si era la imagen principal, promueve automáticamente la siguiente imagen disponible.
+   */
+  async removeImage(productId: string, imageId: string) {
+    const existing = await this.getOwnedImageOrThrow(productId, imageId);
+
+    await this.storageProvider.delete(existing.r2Key);
+
+    const images = await this.productsRepo.runInTransaction(async (tx) => {
+      await this.productsRepo.deleteImageById(imageId, tx);
+      const remaining = await this.productsRepo.findImagesByProductId(
+        productId,
+        tx,
+      );
+
+      const nextPrimary = remaining[0];
+      if (existing.isPrimary && nextPrimary && !nextPrimary.isPrimary) {
+        await this.productsRepo.markImageAsPrimary(nextPrimary.id, tx);
+        return this.productsRepo.findImagesByProductId(productId, tx);
+      }
+
+      return remaining;
+    });
+
+    return { message: 'Imagen eliminada correctamente.', images };
   }
 }

@@ -159,7 +159,7 @@ export function ProductDiscountPanel({
               label="Tipo de descuento"
               value={mode}
               onChange={(next) => {
-                setMode(next as DiscountMode);
+                setMode(next === 'salePrice' ? 'salePrice' : 'percent');
                 setFieldError(undefined);
               }}
               layout="fill"

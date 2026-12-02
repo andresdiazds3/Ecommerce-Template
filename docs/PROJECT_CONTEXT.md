@@ -31,7 +31,7 @@
 ### Sprint 2 (03 Dic – 06 Dic | Días 4–7)
 - [x] **HU-07** *(D4)* — CRUD de productos, variantes (`color`/`size`/`label`/`sku`) e inventario (`/api/admin/products` + `AdminProductsPage`).
 - [x] **HU-08** *(D4)* — Descuentos simples por producto + `calculateEffectivePrice()` (`PATCH /api/admin/products/:id/discount` + interruptor 1-clic `isOnSale`).
-- [ ] **HU-09** *(D5)* — Subida y borrado de imágenes en Cloudflare R2 (`IStorageProvider`).
+- [x] **HU-09** *(D5)* — Subida y borrado de imágenes en Cloudflare R2 (`IStorageProvider`, `R2StorageProvider`, optimización WebP con `sharp` y galería admin).
 - [ ] **HU-10** *(D5–D6)* — Escaparate público responsive, filtros y buscador.
 - [ ] **HU-11** *(D6)* — Detalle de producto con galería y selector de variantes.
 - [ ] **HU-12** *(D6)* — Apartado institucional `/nosotros` (*Nuestra Historia*).

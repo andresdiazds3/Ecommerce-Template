@@ -1,23 +1,21 @@
-import {
-  Badge,
-  Button,
-  Card,
-  Selector,
-  Switch,
-  TextInput,
-} from '@astryxdesign/core';
-import { Boxes, Pencil, Percent, Search, Trash2 } from 'lucide-react';
+import { Badge, Card, Selector, TextInput } from '@astryxdesign/core';
+import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { adminCategoriesApi } from '@/features/admin/categories/api/adminCategories.api';
 import type { AdminCategoryItem } from '@/features/admin/categories/dto/adminCategories.dto';
 import { adminProductsApi } from '@/features/admin/products/api/adminProducts.api';
 import { ProductDiscountPanel } from '@/features/admin/products/components/ProductDiscountPanel';
 import { ProductFormCard } from '@/features/admin/products/components/ProductFormCard';
+import { ProductImagesPanel } from '@/features/admin/products/components/ProductImagesPanel';
+import {
+  ProductListItem,
+  type AdminProductPanelMode,
+} from '@/features/admin/products/components/ProductListItem';
 import { ProductVariantsPanel } from '@/features/admin/products/components/ProductVariantsPanel';
 import {
   getActiveProductStock,
-  hasConfiguredDiscount,
   hasProductOrders,
+  type AdminProductImage,
   type AdminProductItem,
   type AdminProductVariant,
   type ProductFormValues,
@@ -31,9 +29,7 @@ import { formatCOP } from '@/shared/utils/currency';
 const ALL_CATEGORIES = '__ALL__';
 
 /**
- * CRUD administrativo de productos, variantes e inventario (HU-07 / RF-17).
- * Permite crear/editar productos en COP, administrar variantes con SKU único
- * y actualizar stock en tiempo real desde un panel unificado con Meta Astryx.
+ * CRUD administrativo de productos, variantes, descuentos e imágenes R2 (HU-07..HU-09).
  */
 export function AdminProductsPage() {
   const [products, setProducts] = useState<AdminProductItem[]>([]);
@@ -49,19 +45,21 @@ export function AdminProductsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState(ALL_CATEGORIES);
 
-  // Estado de edición y panel contextual activo (variantes u oferta)
+  // Estado de edición y panel contextual activo (variantes, oferta o imágenes)
   const [editingProduct, setEditingProduct] = useState<AdminProductItem | null>(
     null,
   );
   const [activePanel, setActivePanel] = useState<{
     productId: string;
-    mode: 'variants' | 'discount';
+    mode: AdminProductPanelMode;
   } | null>(null);
   const [isSavingProduct, setIsSavingProduct] = useState(false);
   const [isSavingDiscount, setIsSavingDiscount] = useState(false);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [busyProductId, setBusyProductId] = useState<string | null>(null);
   const [isSavingVariant, setIsSavingVariant] = useState(false);
   const [busyVariantId, setBusyVariantId] = useState<string | null>(null);
+  const [busyImageId, setBusyImageId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -120,6 +118,20 @@ export function AdminProductsPage() {
     [categories],
   );
 
+  function replaceProduct(updated: AdminProductItem) {
+    setProducts((prev) =>
+      prev.map((item) => (item.id === updated.id ? updated : item)),
+    );
+  }
+
+  function togglePanel(productId: string, mode: AdminProductPanelMode) {
+    setActivePanel((prev) =>
+      prev?.productId === productId && prev.mode === mode
+        ? null
+        : { productId, mode },
+    );
+  }
+
   async function handleSaveProduct(
     values: ProductFormValues,
     editingId: string | null,
@@ -129,9 +141,7 @@ export function AdminProductsPage() {
     try {
       if (editingId) {
         const updated = await adminProductsApi.update(editingId, values);
-        setProducts((prev) =>
-          prev.map((item) => (item.id === updated.id ? updated : item)),
-        );
+        replaceProduct(updated);
         setEditingProduct(null);
         setFeedback({
           variant: 'success',
@@ -163,9 +173,7 @@ export function AdminProductsPage() {
         product.id,
         !product.isActive,
       );
-      setProducts((prev) =>
-        prev.map((item) => (item.id === updated.id ? updated : item)),
-      );
+      replaceProduct(updated);
       setFeedback({
         variant: 'success',
         text: updated.isActive
@@ -212,9 +220,7 @@ export function AdminProductsPage() {
     setIsSavingDiscount(true);
     try {
       const updated = await adminProductsApi.updateDiscount(productId, payload);
-      setProducts((prev) =>
-        prev.map((item) => (item.id === updated.id ? updated : item)),
-      );
+      replaceProduct(updated);
       const summary = updated.pricing.hasActiveDiscount
         ? `Oferta activa en "${updated.name}": ${formatCOP(updated.pricing.effectivePrice)} (-${updated.pricing.discountPercent}%).`
         : `Oferta desactivada para "${updated.name}". Precio vigente: ${formatCOP(updated.basePrice)}.`;
@@ -238,9 +244,7 @@ export function AdminProductsPage() {
       const updated = await adminProductsApi.updateDiscount(product.id, {
         isOnSale: nextIsOnSale,
       });
-      setProducts((prev) =>
-        prev.map((item) => (item.id === updated.id ? updated : item)),
-      );
+      replaceProduct(updated);
       setFeedback({
         variant: 'success',
         text: updated.pricing.hasActiveDiscount
@@ -390,6 +394,79 @@ export function AdminProductsPage() {
     }
   }
 
+  function replaceImagesInProduct(
+    productId: string,
+    images: AdminProductImage[],
+  ) {
+    setProducts((prev) =>
+      prev.map((product) =>
+        product.id === productId
+          ? {
+              ...product,
+              images,
+              _count: { ...product._count, images: images.length },
+            }
+          : product,
+      ),
+    );
+  }
+
+  async function handleUploadImage(
+    productId: string,
+    file: File,
+  ): Promise<boolean> {
+    setFeedback(null);
+    setIsUploadingImage(true);
+    try {
+      const result = await adminProductsApi.uploadImage(productId, file);
+      replaceImagesInProduct(productId, result.images);
+      setFeedback({
+        variant: 'success',
+        text: 'Imagen subida correctamente a Cloudflare R2.',
+      });
+      return true;
+    } catch (error) {
+      setFeedback({ variant: 'error', text: extractApiErrorMessage(error) });
+      return false;
+    } finally {
+      setIsUploadingImage(false);
+    }
+  }
+
+  async function handleSetPrimaryImage(productId: string, imageId: string) {
+    setFeedback(null);
+    setBusyImageId(imageId);
+    try {
+      const images = await adminProductsApi.setPrimaryImage(productId, imageId);
+      replaceImagesInProduct(productId, images);
+      setFeedback({
+        variant: 'success',
+        text: 'Imagen principal actualizada.',
+      });
+    } catch (error) {
+      setFeedback({ variant: 'error', text: extractApiErrorMessage(error) });
+    } finally {
+      setBusyImageId(null);
+    }
+  }
+
+  async function handleDeleteImage(
+    productId: string,
+    image: AdminProductImage,
+  ) {
+    setFeedback(null);
+    setBusyImageId(image.id);
+    try {
+      const res = await adminProductsApi.removeImage(productId, image.id);
+      replaceImagesInProduct(productId, res.images);
+      setFeedback({ variant: 'success', text: res.message });
+    } catch (error) {
+      setFeedback({ variant: 'error', text: extractApiErrorMessage(error) });
+    } finally {
+      setBusyImageId(null);
+    }
+  }
+
   const activeProductsCount = products.filter((p) => p.isActive).length;
   const onSaleProductsCount = products.filter(
     (p) => p.pricing.hasActiveDiscount,
@@ -408,7 +485,7 @@ export function AdminProductsPage() {
             Productos e Inventario
           </h1>
           <p className="mt-1 text-sm text-zinc-600">
-            Administra el catálogo en COP, configura variantes por color/talla/SKU, descuentos y stock disponible.
+            Administra el catálogo en COP, configura variantes por color/talla/SKU, descuentos, fotos R2 y stock.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -428,7 +505,7 @@ export function AdminProductsPage() {
         <AlertBanner variant={feedback.variant} message={feedback.text} />
       ) : null}
 
-      {/* Panel contextual: variantes o descuento del producto seleccionado */}
+      {/* Panel contextual del producto seleccionado */}
       {panelProduct && activePanel?.mode === 'variants' ? (
         <ProductVariantsPanel
           key={`variants-${panelProduct.id}`}
@@ -449,6 +526,19 @@ export function AdminProductsPage() {
           product={panelProduct}
           isSaving={isSavingDiscount}
           onSaveDiscount={handleSaveDiscount}
+          onClose={() => setActivePanel(null)}
+        />
+      ) : null}
+
+      {panelProduct && activePanel?.mode === 'images' ? (
+        <ProductImagesPanel
+          key={`images-${panelProduct.id}`}
+          product={panelProduct}
+          isUploading={isUploadingImage}
+          busyImageId={busyImageId}
+          onUploadImage={handleUploadImage}
+          onSetPrimaryImage={handleSetPrimaryImage}
+          onDeleteImage={handleDeleteImage}
           onClose={() => setActivePanel(null)}
         />
       ) : null}
@@ -508,154 +598,26 @@ export function AdminProductsPage() {
                 </p>
               ) : (
                 <div className="divide-y divide-zinc-200">
-                  {filteredProducts.map((product) => {
-                    const isBusy = busyProductId === product.id;
-                    const isVariantsOpen =
-                      activePanel?.productId === product.id &&
-                      activePanel.mode === 'variants';
-                    const isDiscountOpen =
-                      activePanel?.productId === product.id &&
-                      activePanel.mode === 'discount';
-                    const productStock = getActiveProductStock(product);
-                    const linkedToOrders = hasProductOrders(product);
-                    const canQuickToggleSale = hasConfiguredDiscount(product);
-
-                    return (
-                      <div
-                        key={product.id}
-                        className="flex flex-col gap-3 py-4 first:pt-1 last:pb-1"
-                      >
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="truncate text-sm font-semibold text-zinc-950">
-                                {product.name}
-                              </p>
-                              <Badge
-                                label={product.isActive ? 'Activo' : 'Inactivo'}
-                                variant={product.isActive ? 'success' : 'error'}
-                              />
-                              <Badge
-                                label={product.category.name}
-                                variant="neutral"
-                              />
-                              {product.pricing.hasActiveDiscount ? (
-                                <Badge
-                                  label={`-${product.pricing.discountPercent}%`}
-                                  variant="info"
-                                />
-                              ) : null}
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-600">
-                              {product.pricing.hasActiveDiscount ? (
-                                <span className="flex items-center gap-1.5">
-                                  <span className="text-zinc-400 line-through">
-                                    {formatCOP(product.basePrice)}
-                                  </span>
-                                  <span className="font-semibold text-zinc-950">
-                                    {formatCOP(product.pricing.effectivePrice)}
-                                  </span>
-                                </span>
-                              ) : (
-                                <span className="font-semibold text-zinc-950">
-                                  {formatCOP(product.basePrice)}
-                                </span>
-                              )}
-                              <span className="font-mono text-zinc-500">
-                                /{product.slug}
-                              </span>
-                              <span>
-                                {product.variants.length} variante
-                                {product.variants.length === 1 ? '' : 's'}
-                              </span>
-                              <span
-                                className={
-                                  productStock === 0
-                                    ? 'font-medium text-red-600'
-                                    : 'text-zinc-600'
-                                }
-                              >
-                                {productStock} uds. activas
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="flex shrink-0 flex-wrap items-center gap-2">
-                            <Switch
-                              label="Oferta"
-                              size="sm"
-                              value={product.isOnSale}
-                              isLoading={isBusy}
-                              isDisabled={!canQuickToggleSale && !product.isOnSale}
-                              disabledMessage="Configura primero un porcentaje o precio promocional en Oferta"
-                              onChange={(checked) =>
-                                handleQuickToggleSale(product, checked)
-                              }
-                            />
-                            <Button
-                              label={isDiscountOpen ? 'Cerrar oferta' : 'Oferta'}
-                              variant={isDiscountOpen ? 'primary' : 'secondary'}
-                              size="sm"
-                              icon={<Percent className="h-3.5 w-3.5" />}
-                              onClick={() =>
-                                setActivePanel(
-                                  isDiscountOpen
-                                    ? null
-                                    : { productId: product.id, mode: 'discount' },
-                                )
-                              }
-                            />
-                            <Button
-                              label={isVariantsOpen ? 'Cerrar variantes' : 'Variantes'}
-                              variant={isVariantsOpen ? 'primary' : 'secondary'}
-                              size="sm"
-                              icon={<Boxes className="h-3.5 w-3.5" />}
-                              onClick={() =>
-                                setActivePanel(
-                                  isVariantsOpen
-                                    ? null
-                                    : { productId: product.id, mode: 'variants' },
-                                )
-                              }
-                            />
-                            <Button
-                              label="Editar producto"
-                              variant="ghost"
-                              size="sm"
-                              icon={<Pencil className="h-3.5 w-3.5" />}
-                              isIconOnly
-                              onClick={() => {
-                                setEditingProduct(product);
-                                setFeedback(null);
-                              }}
-                            />
-                            <Button
-                              label={product.isActive ? 'Desactivar' : 'Activar'}
-                              variant={product.isActive ? 'secondary' : 'primary'}
-                              size="sm"
-                              isLoading={isBusy}
-                              onClick={() => handleToggleProductStatus(product)}
-                            />
-                            <Button
-                              label="Eliminar producto"
-                              variant="destructive"
-                              size="sm"
-                              icon={<Trash2 className="h-3.5 w-3.5" />}
-                              isIconOnly
-                              tooltip={
-                                linkedToOrders
-                                  ? 'No puedes eliminar productos con pedidos asociados. Desactívalo en su lugar.'
-                                  : 'Eliminar producto'
-                              }
-                              isDisabled={isBusy}
-                              onClick={() => handleDeleteProduct(product)}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                  {filteredProducts.map((product) => (
+                    <ProductListItem
+                      key={product.id}
+                      product={product}
+                      isBusy={busyProductId === product.id}
+                      activePanelMode={
+                        activePanel?.productId === product.id
+                          ? activePanel.mode
+                          : null
+                      }
+                      onTogglePanel={togglePanel}
+                      onQuickToggleSale={handleQuickToggleSale}
+                      onEdit={(selected) => {
+                        setEditingProduct(selected);
+                        setFeedback(null);
+                      }}
+                      onToggleStatus={handleToggleProductStatus}
+                      onDelete={handleDeleteProduct}
+                    />
+                  ))}
                 </div>
               )}
             </div>

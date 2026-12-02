@@ -72,6 +72,11 @@ export const variantParamsSchema = z.object({
   variantId: z.string().uuid('ID de variante inválido'),
 });
 
+export const imageParamsSchema = z.object({
+  id: z.string().uuid('ID de producto inválido'),
+  imageId: z.string().uuid('ID de imagen inválido'),
+});
+
 export const updateStatusSchema = z.object({
   isActive: z.boolean(),
 });
@@ -152,3 +157,11 @@ export interface VariantWriteData {
 }
 
 export type CreateVariantData = VariantWriteData & { productId: string };
+
+export interface CreateProductImageData {
+  productId: string;
+  url: string;
+  r2Key: string;
+  isPrimary: boolean;
+  sortOrder: number;
+}

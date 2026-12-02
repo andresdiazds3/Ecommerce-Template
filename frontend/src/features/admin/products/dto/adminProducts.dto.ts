@@ -16,6 +16,13 @@ export interface AdminProductVariant {
   };
 }
 
+export interface AdminProductImage {
+  id: string;
+  url: string;
+  isPrimary: boolean;
+  sortOrder: number;
+}
+
 export interface ProductPricing {
   basePrice: number;
   effectivePrice: number;
@@ -51,12 +58,7 @@ export interface AdminProductItem {
     isActive: boolean;
   };
   variants: AdminProductVariant[];
-  images: Array<{
-    id: string;
-    url: string;
-    isPrimary: boolean;
-    sortOrder: number;
-  }>;
+  images: AdminProductImage[];
   _count: {
     variants: number;
     images: number;

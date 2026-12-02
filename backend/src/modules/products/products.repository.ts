@@ -1,6 +1,7 @@
 import { prisma, type DbClient } from '../../shared/db/prisma.js';
 import type {
   AdminProductFilters,
+  CreateProductImageData,
   CreateVariantData,
   ProductDiscountWriteData,
   ProductWriteData,
@@ -11,6 +12,13 @@ const variantInclude = {
   _count: {
     select: { orderItems: true },
   },
+} as const;
+
+const productImageSelect = {
+  id: true,
+  url: true,
+  isPrimary: true,
+  sortOrder: true,
 } as const;
 
 const adminProductInclude = {
@@ -28,12 +36,7 @@ const adminProductInclude = {
   },
   images: {
     orderBy: [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }],
-    select: {
-      id: true,
-      url: true,
-      isPrimary: true,
-      sortOrder: true,
-    },
+    select: productImageSelect,
   },
   _count: {
     select: {
@@ -238,6 +241,63 @@ export class ProductsRepository {
   async deleteVariantById(variantId: string, db: DbClient = prisma) {
     return db.productVariant.delete({
       where: { id: variantId },
+    });
+  }
+
+  async findImagesByProductId(productId: string, db: DbClient = prisma) {
+    return db.productImage.findMany({
+      where: { productId },
+      select: productImageSelect,
+      orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
+    });
+  }
+
+  async findImageKeysByProductId(productId: string, db: DbClient = prisma) {
+    return db.productImage.findMany({
+      where: { productId },
+      select: { r2Key: true },
+    });
+  }
+
+  async findImageById(imageId: string, db: DbClient = prisma) {
+    return db.productImage.findUnique({
+      where: { id: imageId },
+      select: {
+        id: true,
+        productId: true,
+        url: true,
+        r2Key: true,
+        isPrimary: true,
+        sortOrder: true,
+      },
+    });
+  }
+
+  async createImage(data: CreateProductImageData, db: DbClient = prisma) {
+    return db.productImage.create({
+      data,
+      select: productImageSelect,
+    });
+  }
+
+  async unsetPrimaryImages(productId: string, db: DbClient = prisma) {
+    await db.productImage.updateMany({
+      where: { productId, isPrimary: true },
+      data: { isPrimary: false },
+    });
+  }
+
+  async markImageAsPrimary(imageId: string, db: DbClient = prisma) {
+    return db.productImage.update({
+      where: { id: imageId },
+      data: { isPrimary: true },
+      select: productImageSelect,
+    });
+  }
+
+  async deleteImageById(imageId: string, db: DbClient = prisma) {
+    return db.productImage.delete({
+      where: { id: imageId },
     });
   }
 }

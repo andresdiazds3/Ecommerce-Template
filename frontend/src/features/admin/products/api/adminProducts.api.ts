@@ -1,6 +1,7 @@
 import { httpClient } from '@/shared/api/httpClient';
 import type {
   AdminProductFilters,
+  AdminProductImage,
   AdminProductItem,
   AdminProductVariant,
   ProductFormValues,
@@ -124,6 +125,41 @@ export const adminProductsApi = {
     const { data } = await httpClient.delete<ApiEnvelope<{ message: string }>>(
       `/api/admin/products/${productId}/variants/${variantId}`,
     );
+    return data.data;
+  },
+
+  async uploadImage(
+    productId: string,
+    file: File,
+  ): Promise<{ image: AdminProductImage; images: AdminProductImage[] }> {
+    const formData = new FormData();
+    formData.append('image', file);
+
+    const { data } = await httpClient.post<
+      ApiEnvelope<{ image: AdminProductImage; images: AdminProductImage[] }>
+    >(`/api/admin/products/${productId}/images`, formData, {
+      timeout: 30_000,
+    });
+    return data.data;
+  },
+
+  async setPrimaryImage(
+    productId: string,
+    imageId: string,
+  ): Promise<AdminProductImage[]> {
+    const { data } = await httpClient.patch<
+      ApiEnvelope<{ images: AdminProductImage[] }>
+    >(`/api/admin/products/${productId}/images/${imageId}/primary`);
+    return data.data.images;
+  },
+
+  async removeImage(
+    productId: string,
+    imageId: string,
+  ): Promise<{ message: string; images: AdminProductImage[] }> {
+    const { data } = await httpClient.delete<
+      ApiEnvelope<{ message: string; images: AdminProductImage[] }>
+    >(`/api/admin/products/${productId}/images/${imageId}`);
     return data.data;
   },
 };
