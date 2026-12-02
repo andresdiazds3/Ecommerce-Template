@@ -10,6 +10,7 @@ import {
   publicCategoriesRouter,
 } from './modules/categories/categories.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
+import { customerOrdersRouter } from './modules/orders/orders.routes.js';
 import {
   adminProductsRouter,
   publicProductsRouter,
@@ -50,6 +51,7 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/categories', publicCategoriesRouter);
   app.use('/api/products', publicProductsRouter);
+  app.use('/api/orders', customerOrdersRouter);
   app.use('/api/admin/users', adminUsersRouter);
   app.use('/api/admin/categories', adminCategoriesRouter);
   app.use('/api/admin/products', adminProductsRouter);

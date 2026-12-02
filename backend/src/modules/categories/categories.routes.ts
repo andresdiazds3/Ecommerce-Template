@@ -13,6 +13,7 @@ import {
 
 /** Rutas públicas del catálogo de categorías (`GET /api/categories`). */
 const publicCategoriesRouter = Router();
+publicCategoriesRouter.use(apiRateLimiter);
 publicCategoriesRouter.get('/', categoriesController.listPublic);
 
 /** Rutas administrativas de categorías (`/api/admin/categories`). */

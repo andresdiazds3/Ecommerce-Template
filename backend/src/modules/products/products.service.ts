@@ -50,20 +50,22 @@ export class ProductsService {
     },
   >(product: T) {
     const pricing = calculateEffectivePrice(product);
-    const hasVariantPricing = product.variants.some(
+    const enrichedVariants = product.variants.map((variant) => ({
+      ...variant,
+      pricing: calculateVariantEffectivePrice(product, variant.priceOverride),
+    }));
+    const hasVariantPricing = enrichedVariants.some(
       (v) => v.priceOverride != null,
     );
-    const variantEffectivePrices = product.variants.map(
-      (v) => calculateVariantEffectivePrice(product, v.priceOverride).effectivePrice,
-    );
     const minEffectivePrice =
-      variantEffectivePrices.length > 0
-        ? Math.min(...variantEffectivePrices)
+      enrichedVariants.length > 0
+        ? Math.min(...enrichedVariants.map((v) => v.pricing.effectivePrice))
         : pricing.effectivePrice;
-    const hasStock = product.variants.some((v) => v.stock > 0);
+    const hasStock = enrichedVariants.some((v) => v.stock > 0);
 
     return {
       ...product,
+      variants: enrichedVariants,
       pricing,
       hasVariantPricing,
       minEffectivePrice,
@@ -527,7 +529,14 @@ export class ProductsService {
     } catch (error) {
       // Compensación: evita dejar archivos huérfanos en R2 si falla PostgreSQL
       await this.storageProvider.delete(uploaded.key).catch((cleanupError) => {
-        console.error('[R2 ROLLBACK ERROR]', uploaded.key, cleanupError);
+        const reason =
+          cleanupError instanceof Error
+            ? cleanupError.message.replace(/[\r\n]/g, ' ')
+            : 'Error desconocido';
+        console.error(
+          '[R2 ROLLBACK ERROR] Falló limpieza de archivo temporal:',
+          reason,
+        );
       });
       throw error;
     }

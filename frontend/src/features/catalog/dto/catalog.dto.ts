@@ -21,6 +21,7 @@ export interface PublicProductVariant {
   label: string;
   priceOverride: number | null;
   stock: number;
+  pricing: PublicProductPricing;
 }
 
 export interface PublicProductPricing {

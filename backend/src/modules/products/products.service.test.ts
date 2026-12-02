@@ -749,6 +749,7 @@ describe('ProductsService (HU-07)', () => {
     expect(result.products[0]?.hasStock).toBe(true);
     expect(result.products[0]?.hasVariantPricing).toBe(true);
     expect(result.products[0]?.minEffectivePrice).toBe(51000); // 60000 - 15%
+    expect(result.products[0]?.variants[1]?.pricing.effectivePrice).toBe(51000);
   });
 
   it('obtiene producto público por slug y lanza 404 si no existe o está inactivo (HU-10)', async () => {

@@ -12,6 +12,8 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { storeConfig } from '@/config/store.config';
 import { useAuthStore } from '@/features/auth/store/auth.store';
+import { CartDrawer } from '@/features/cart/components/CartDrawer';
+import { useCartStore } from '@/features/cart/store/cart.store';
 import { BrandMark } from '@/shared/components/ui/BrandMark';
 
 const NAV_LINKS = [
@@ -31,6 +33,10 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
  */
 export function StoreLayout() {
   const { user, clearSession } = useAuthStore();
+  const cartCount = useCartStore((state) =>
+    state.items.reduce((sum, item) => sum + item.quantity, 0),
+  );
+  const openCartDrawer = useCartStore((state) => state.openDrawer);
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -87,6 +93,20 @@ export function StoreLayout() {
               isIconOnly
               onClick={() => navigate('/catalogo')}
             />
+
+            <button
+              type="button"
+              aria-label={`Abrir bolsa de compras (${cartCount})`}
+              onClick={openCartDrawer}
+              className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-zinc-800 transition-colors hover:bg-zinc-100"
+            >
+              <ShoppingBag className="h-4 w-4" />
+              {cartCount > 0 ? (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-zinc-950 px-1 text-[10px] font-semibold text-white">
+                  {cartCount > 99 ? '99+' : cartCount}
+                </span>
+              ) : null}
+            </button>
 
             {user ? (
               <>
@@ -251,6 +271,7 @@ export function StoreLayout() {
           derechos reservados
         </div>
       </footer>
+      <CartDrawer />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { NotFoundPage } from '@/app/NotFoundPage';
 import { AdminRoute } from '@/app/guards/AdminRoute';
 import { ProtectedRoute } from '@/app/guards/ProtectedRoute';
+import { AboutPage } from '@/features/about/pages/AboutPage';
 import { AdminCategoriesPage } from '@/features/admin/categories/pages/AdminCategoriesPage';
 import { AdminProductsPage } from '@/features/admin/products/pages/AdminProductsPage';
 import { AdminUsersPage } from '@/features/admin/users/pages/AdminUsersPage';
@@ -10,8 +11,11 @@ import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
 import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
 import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage';
+import { CartPage } from '@/features/cart/pages/CartPage';
 import { CatalogPage } from '@/features/catalog/pages/CatalogPage';
 import { HomePage } from '@/features/catalog/pages/HomePage';
+import { ProductDetailPage } from '@/features/catalog/pages/ProductDetailPage';
+import { MyOrdersPage } from '@/features/orders/pages/MyOrdersPage';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { StoreLayout } from '@/layouts/StoreLayout';
@@ -23,11 +27,14 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage /> },
       { path: 'catalogo', element: <CatalogPage /> },
+      { path: 'producto/:slug', element: <ProductDetailPage /> },
+      { path: 'nosotros', element: <AboutPage /> },
+      { path: 'carrito', element: <CartPage /> },
       {
-        path: 'producto/:slug',
+        path: 'checkout',
         element: (
           <div className="py-12 text-center text-sm text-zinc-600">
-            Detalle de producto con galería y selector de variantes — disponible en HU-11.
+            Checkout server-side (Mercado Pago y Transferencia) — disponible en HU-15 y HU-19.
           </div>
         ),
       },
@@ -36,11 +43,7 @@ export const router = createBrowserRouter([
         children: [
           {
             path: 'mis-pedidos',
-            element: (
-              <div className="py-8 text-center text-sm text-zinc-600">
-                Portal Mis Pedidos — disponible en HU-14.
-              </div>
-            ),
+            element: <MyOrdersPage />,
           },
         ],
       },

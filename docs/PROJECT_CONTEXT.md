@@ -33,10 +33,10 @@
 - [x] **HU-08** *(D4)* — Descuentos simples por producto + `calculateEffectivePrice()` (`PATCH /api/admin/products/:id/discount` + interruptor 1-clic `isOnSale`).
 - [x] **HU-09** *(D5)* — Subida y borrado de imágenes en Cloudflare R2 (`IStorageProvider`, `R2StorageProvider`, optimización WebP con `sharp` y galería admin).
 - [x] **HU-10** *(D5–D6)* — Escaparate público responsive, filtros y buscador (`GET /api/products`, `HomePage` editorial, `CatalogPage` y swatches interactivos).
-- [ ] **HU-11** *(D6)* — Detalle de producto con galería y selector de variantes.
-- [ ] **HU-12** *(D6)* — Apartado institucional `/nosotros` (*Nuestra Historia*).
-- [ ] **HU-13** *(D7)* — Carrito persistente (Zustand + `localStorage`) con descuentos y envío.
-- [ ] **HU-14** *(D7)* — Portal `Mis Pedidos` con vinculación automática de compras de invitado.
+- [x] **HU-11** *(D6)* — Detalle de producto con galería sincronizada por color y selector de variantes (`ProductDetailPage`, `/producto/:slug`).
+- [x] **HU-12** *(D6)* — Apartado institucional `/nosotros` (*Nuestra Historia*, `AboutPage`).
+- [x] **HU-13** *(D7)* — Carrito persistente (Zustand + `localStorage`) con descuentos, envío estimado, `CartDrawer` y `/carrito`.
+- [x] **HU-14** *(D7)* — Portal `Mis Pedidos` (`/api/orders/me` + `MyOrdersPage`) con vinculación automática de compras de invitado.
 
 ### Sprint 3 (07 Dic – 10 Dic | Días 8–11)
 - [ ] **HU-15** *(D8)* — Checkout server-side y preferencia Mercado Pago Checkout Pro.

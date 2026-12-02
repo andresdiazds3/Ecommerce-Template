@@ -49,8 +49,12 @@ export function errorHandler(
     return;
   }
 
-  // Error inesperado: se registra en consola pero nunca se filtra el stack en producción
-  console.error('[UNHANDLED ERROR]', err);
+  // Error inesperado: sanitiza saltos de línea (CWE-117) y nunca filtra el stack en producción
+  const safeLogMessage =
+    err instanceof Error
+      ? `${err.name}: ${err.message.replace(/[\r\n]/g, ' ')}`
+      : 'Error desconocido';
+  console.error('[UNHANDLED ERROR]', safeLogMessage);
 
   res.status(500).json({
     success: false,

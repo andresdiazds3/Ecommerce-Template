@@ -23,6 +23,7 @@ import {
 
 /** Rutas públicas del catálogo de productos (`/api/products`). */
 const publicProductsRouter = Router();
+publicProductsRouter.use(apiRateLimiter);
 publicProductsRouter.get(
   '/',
   validate({ query: publicProductsQuerySchema }),
