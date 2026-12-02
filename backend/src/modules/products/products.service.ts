@@ -11,6 +11,7 @@ import {
 } from '../../shared/utils/imageValidation.js';
 import {
   calculateEffectivePrice,
+  calculateVariantEffectivePrice,
   type PricingInput,
 } from '../../shared/utils/pricing.js';
 import { slugify } from '../../shared/utils/slug.js';
@@ -18,6 +19,7 @@ import type { CategoriesRepository } from '../categories/categories.repository.j
 import type {
   AdminProductsQueryDto,
   CreateProductDto,
+  PublicProductsQueryDto,
   UpdateProductDiscountDto,
   UpdateProductDto,
   VariantPayloadDto,
@@ -40,6 +42,62 @@ export class ProductsService {
       ...product,
       pricing: calculateEffectivePrice(product),
     };
+  }
+
+  private enrichPublicProduct<
+    T extends PricingInput & {
+      variants: Array<{ priceOverride: number | null; stock: number }>;
+    },
+  >(product: T) {
+    const pricing = calculateEffectivePrice(product);
+    const hasVariantPricing = product.variants.some(
+      (v) => v.priceOverride != null,
+    );
+    const variantEffectivePrices = product.variants.map(
+      (v) => calculateVariantEffectivePrice(product, v.priceOverride).effectivePrice,
+    );
+    const minEffectivePrice =
+      variantEffectivePrices.length > 0
+        ? Math.min(...variantEffectivePrices)
+        : pricing.effectivePrice;
+    const hasStock = product.variants.some((v) => v.stock > 0);
+
+    return {
+      ...product,
+      pricing,
+      hasVariantPricing,
+      minEffectivePrice,
+      hasStock,
+    };
+  }
+
+  async listPublic(query: PublicProductsQueryDto) {
+    const { items, total } = await this.productsRepo.findPublicCatalog({
+      search: query.search?.trim() || undefined,
+      categorySlug: query.category?.trim() || undefined,
+      onSale: query.onSale === 'true' ? true : undefined,
+      sort: query.sort,
+      page: query.page,
+      limit: query.limit,
+    });
+
+    return {
+      products: items.map((product) => this.enrichPublicProduct(product)),
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / query.limit)),
+      },
+    };
+  }
+
+  async getPublicBySlug(slug: string) {
+    const product = await this.productsRepo.findPublicBySlug(slug);
+    if (!product) {
+      throw AppError.notFound('Producto no encontrado');
+    }
+    return this.enrichPublicProduct(product);
   }
 
   async listForAdmin(query: AdminProductsQueryDto = {}) {

@@ -10,6 +10,8 @@ import {
   createProductSchema,
   imageParamsSchema,
   productIdParamSchema,
+  productSlugParamSchema,
+  publicProductsQuerySchema,
   updateProductDiscountSchema,
   updateProductImageSchema,
   updateProductSchema,
@@ -18,6 +20,19 @@ import {
   variantParamsSchema,
   variantPayloadSchema,
 } from './products.dto.js';
+
+/** Rutas públicas del catálogo de productos (`/api/products`). */
+const publicProductsRouter = Router();
+publicProductsRouter.get(
+  '/',
+  validate({ query: publicProductsQuerySchema }),
+  productsController.listPublic,
+);
+publicProductsRouter.get(
+  '/:slug',
+  validate({ params: productSlugParamSchema }),
+  productsController.getPublicBySlug,
+);
 
 /** Rutas administrativas de productos, variantes e inventario (`/api/admin/products`). */
 const adminProductsRouter = Router();
@@ -109,4 +124,4 @@ adminProductsRouter.delete(
   productsController.removeImage,
 );
 
-export { adminProductsRouter };
+export { adminProductsRouter, publicProductsRouter };

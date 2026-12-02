@@ -73,6 +73,8 @@ describe('ProductsService (HU-07)', () => {
       runInTransaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
         fn('mock-tx'),
       ),
+      findPublicCatalog: vi.fn(),
+      findPublicBySlug: vi.fn(),
       findAllForAdmin: vi.fn(),
       findById: vi.fn(),
       findBySlug: vi.fn(),
@@ -711,5 +713,56 @@ describe('ProductsService (HU-07)', () => {
     );
     expect(productsRepo.updateImageColor).toHaveBeenCalledWith('img-1', 'Blanco');
     expect(updatedImages[0]?.color).toBe('Blanco');
+  });
+
+  it('lista catálogo público con paginación, minEffectivePrice y hasStock (HU-10)', async () => {
+    productsRepo.findPublicCatalog.mockResolvedValueOnce({
+      items: [
+        buildProduct({
+          basePrice: 85000,
+          discountPercent: 15,
+          isOnSale: true,
+          variants: [
+            buildVariant({ priceOverride: null, stock: 5 }),
+            buildVariant({ id: 'var-2', priceOverride: 60000, stock: 3 }),
+          ],
+        }),
+      ],
+      total: 15,
+    });
+
+    const result = await service.listPublic({
+      search: 'camiseta',
+      category: 'camisetas',
+      onSale: 'true',
+      sort: 'newest',
+      page: 1,
+      limit: 12,
+    });
+
+    expect(result.pagination).toEqual({
+      page: 1,
+      limit: 12,
+      total: 15,
+      totalPages: 2,
+    });
+    expect(result.products[0]?.hasStock).toBe(true);
+    expect(result.products[0]?.hasVariantPricing).toBe(true);
+    expect(result.products[0]?.minEffectivePrice).toBe(51000); // 60000 - 15%
+  });
+
+  it('obtiene producto público por slug y lanza 404 si no existe o está inactivo (HU-10)', async () => {
+    productsRepo.findPublicBySlug.mockResolvedValueOnce(
+      buildProduct({ slug: 'camiseta-esencial-algodon', variants: [] }),
+    );
+    const found = await service.getPublicBySlug('camiseta-esencial-algodon');
+    expect(found.slug).toBe('camiseta-esencial-algodon');
+    expect(found.hasStock).toBe(false);
+
+    productsRepo.findPublicBySlug.mockResolvedValueOnce(null);
+    await expect(service.getPublicBySlug('no-existe')).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'NOT_FOUND',
+    });
   });
 });

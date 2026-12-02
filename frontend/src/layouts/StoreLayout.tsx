@@ -1,51 +1,93 @@
-import { Badge, Button } from '@astryxdesign/core';
-import { LogOut, ShieldCheck, ShoppingBag } from 'lucide-react';
+import { Button } from '@astryxdesign/core';
+import {
+  ArrowRight,
+  LogOut,
+  Menu,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  X,
+} from 'lucide-react';
+import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { storeConfig } from '@/config/store.config';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 import { BrandMark } from '@/shared/components/ui/BrandMark';
 
+const NAV_LINKS = [
+  { to: '/', label: 'Inicio', end: true },
+  { to: '/catalogo', label: 'Catálogo', end: false },
+  { to: '/catalogo?onSale=true', label: 'Ofertas', end: false },
+  { to: '/nosotros', label: 'Nuestra Historia', end: false },
+];
+
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `text-sm font-medium transition-colors ${
+  `text-[13px] font-medium tracking-wide transition-colors ${
     isActive ? 'text-zinc-950' : 'text-zinc-500 hover:text-zinc-950'
   }`;
 
 /**
- * Layout público de Horizon Commerce Core (Header arquitectónico + contenido + Footer).
+ * Layout público editorial de Horizon Commerce Core (mobile-first 360px+).
  */
 export function StoreLayout() {
   const { user, clearSession } = useAuthStore();
   const navigate = useNavigate();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   function handleLogout() {
     clearSession();
+    setMobileMenuOpen(false);
     navigate('/');
   }
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-zinc-950">
-      {/* Barra superior de anuncio minimalista */}
-      <div className="bg-black px-4 py-2 text-center text-[11px] font-medium tracking-[0.14em] text-zinc-200 uppercase">
-        Envíos a toda Colombia · Pago con Mercado Pago o Transferencia Directa por WhatsApp
+      {/* Barra superior minimalista */}
+      <div className="bg-zinc-950 px-4 py-2 text-center text-[11px] font-medium tracking-[0.14em] text-zinc-200 uppercase">
+        Envíos a toda Colombia · Mercado Pago o Transferencia Directa
       </div>
 
-      <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
-          <BrandMark showTagline />
+      <header className="sticky top-0 z-30 border-b border-zinc-200/70 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-zinc-700 hover:bg-zinc-100 md:hidden"
+            >
+              {mobileMenuOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
+            </button>
+            <BrandMark />
+          </div>
 
-          <nav className="hidden items-center gap-7 md:flex">
-            <NavLink to="/" end className={navLinkClass}>
-              Inicio
-            </NavLink>
-            <NavLink to="/catalogo" className={navLinkClass}>
-              Catálogo
-            </NavLink>
-            <NavLink to="/nosotros" className={navLinkClass}>
-              Nuestra Historia
-            </NavLink>
+          <nav className="hidden items-center gap-8 md:flex">
+            {NAV_LINKS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={navLinkClass}
+              >
+                {item.label}
+              </NavLink>
+            ))}
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <Button
+              label="Buscar en catálogo"
+              variant="ghost"
+              size="sm"
+              icon={<Search className="h-4 w-4" />}
+              isIconOnly
+              onClick={() => navigate('/catalogo')}
+            />
+
             {user ? (
               <>
                 {user.role === 'ADMIN' ? (
@@ -58,10 +100,13 @@ export function StoreLayout() {
                   />
                 ) : null}
                 <Button
-                  label={user.emailVerified ? 'Mis Pedidos' : 'Verificar correo'}
+                  label={
+                    user.emailVerified ? 'Mis Pedidos' : 'Verificar correo'
+                  }
                   variant="ghost"
                   size="sm"
                   icon={<ShoppingBag className="h-4 w-4" />}
+                  className="hidden sm:inline-flex"
                   onClick={() =>
                     navigate(
                       user.emailVerified ? '/mis-pedidos' : '/verificar-correo',
@@ -69,7 +114,7 @@ export function StoreLayout() {
                   }
                 />
                 <Button
-                  label="Salir"
+                  label="Cerrar sesión"
                   variant="ghost"
                   size="sm"
                   icon={<LogOut className="h-4 w-4" />}
@@ -89,42 +134,121 @@ export function StoreLayout() {
                   label="Crear cuenta"
                   variant="primary"
                   size="sm"
+                  className="hidden sm:inline-flex"
                   onClick={() => navigate('/registro')}
                 />
               </>
             )}
           </div>
         </div>
+
+        {/* Navegación móvil desplegable (360px+) */}
+        {mobileMenuOpen ? (
+          <div className="border-t border-zinc-200 bg-white px-4 py-4 md:hidden">
+            <nav className="flex flex-col gap-1">
+              {NAV_LINKS.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium text-zinc-900 hover:bg-zinc-100"
+                >
+                  <span>{item.label}</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-zinc-400" />
+                </Link>
+              ))}
+              {user ? (
+                <Link
+                  to={
+                    user.emailVerified ? '/mis-pedidos' : '/verificar-correo'
+                  }
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium text-zinc-900 hover:bg-zinc-100"
+                >
+                  <span>
+                    {user.emailVerified ? 'Mis Pedidos' : 'Verificar correo'}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-zinc-400" />
+                </Link>
+              ) : (
+                <Link
+                  to="/registro"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="mt-2 rounded-lg bg-zinc-950 px-3 py-2.5 text-center text-sm font-medium text-white"
+                >
+                  Crear cuenta
+                </Link>
+              )}
+            </nav>
+          </div>
+        ) : null}
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:py-14">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
         <Outlet />
       </main>
 
-      <footer className="border-t border-zinc-200 bg-zinc-950 text-zinc-300">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-2">
-            <BrandMark inverted size="sm" showTagline />
-            <p className="max-w-sm text-xs leading-relaxed text-zinc-400">
-              Arquitectura modular de comercio electrónico con integridad transaccional y doble embudo de conversión.
+      <footer className="border-t border-zinc-200 bg-[#fafaf9] text-zinc-600">
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:grid-cols-12 sm:px-6 lg:px-8">
+          <div className="space-y-3 sm:col-span-5">
+            <BrandMark size="sm" />
+            <p className="max-w-xs text-xs leading-relaxed text-zinc-500">
+              Prendas y esenciales contemporáneos diseñados en Colombia. Calidad
+              en cada detalle y envíos seguros a todo el país.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-5 text-xs text-zinc-400">
-            <Link to="/catalogo" className="hover:text-white">
-              Catálogo
-            </Link>
-            <Link to="/nosotros" className="hover:text-white">
-              Nuestra Historia
-            </Link>
-            <Link to="/login" className="hover:text-white">
-              Mi Cuenta
-            </Link>
-            <Badge label="COP · Colombia" variant="neutral" />
+          <div className="space-y-2.5 sm:col-span-3">
+            <p className="text-[11px] font-semibold tracking-[0.14em] text-zinc-950 uppercase">
+              Tienda
+            </p>
+            <ul className="space-y-2 text-xs">
+              <li>
+                <Link to="/catalogo" className="hover:text-zinc-950">
+                  Ver todo el catálogo
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/catalogo?onSale=true"
+                  className="hover:text-zinc-950"
+                >
+                  Ofertas de temporada
+                </Link>
+              </li>
+              <li>
+                <Link to="/nosotros" className="hover:text-zinc-950">
+                  Nuestra Historia
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5 sm:col-span-4">
+            <p className="text-[11px] font-semibold tracking-[0.14em] text-zinc-950 uppercase">
+              Clientes
+            </p>
+            <ul className="space-y-2 text-xs">
+              <li>
+                <Link to="/mis-pedidos" className="hover:text-zinc-950">
+                  Mis Pedidos
+                </Link>
+              </li>
+              <li>
+                <Link to="/login" className="hover:text-zinc-950">
+                  Iniciar sesión
+                </Link>
+              </li>
+              <li className="text-zinc-400">
+                Precios en COP · Envíos nacionales
+              </li>
+            </ul>
           </div>
         </div>
-        <div className="border-t border-white/10 py-4 text-center text-[11px] text-zinc-500">
-          © {new Date().getFullYear()} {storeConfig.storeName} · Horizon Software &amp; Digital Solutions
+
+        <div className="border-t border-zinc-200/80 py-4 text-center text-[11px] text-zinc-400">
+          © {new Date().getFullYear()} {storeConfig.storeName} · Todos los
+          derechos reservados
         </div>
       </footer>
     </div>

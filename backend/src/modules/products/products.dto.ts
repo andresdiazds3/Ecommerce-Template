@@ -125,6 +125,23 @@ export const adminProductsQuerySchema = z.object({
   isActive: z.enum(['true', 'false']).optional(),
 });
 
+export const productSlugParamSchema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .min(1, 'Slug de producto inválido')
+    .max(160, 'Slug de producto inválido'),
+});
+
+export const publicProductsQuerySchema = z.object({
+  search: z.string().trim().max(120).optional(),
+  category: z.string().trim().max(100).optional(),
+  onSale: z.enum(['true', 'false']).optional(),
+  sort: z.enum(['newest', 'price_asc', 'price_desc']).default('newest'),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+  limit: z.coerce.number().int().min(1).max(48).default(12),
+});
+
 // Tipos inferidos de entrada HTTP (Zod)
 export type VariantPayloadDto = z.infer<typeof variantPayloadSchema>;
 export type CreateProductDto = z.infer<typeof createProductSchema>;
@@ -134,8 +151,18 @@ export type UpdateVariantStockDto = z.infer<typeof updateVariantStockSchema>;
 export type UpdateProductDiscountDto = z.infer<typeof updateProductDiscountSchema>;
 export type UpdateProductImageDto = z.infer<typeof updateProductImageSchema>;
 export type AdminProductsQueryDto = z.infer<typeof adminProductsQuerySchema>;
+export type PublicProductsQueryDto = z.infer<typeof publicProductsQuerySchema>;
 
 // Tipos de datos normalizados para la capa de persistencia (Service -> Repository)
+export interface PublicProductFilters {
+  search?: string;
+  categorySlug?: string;
+  onSale?: boolean;
+  sort: 'newest' | 'price_asc' | 'price_desc';
+  page: number;
+  limit: number;
+}
+
 export interface AdminProductFilters {
   search?: string;
   categoryId?: string;

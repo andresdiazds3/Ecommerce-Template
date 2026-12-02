@@ -5,6 +5,7 @@ import type {
   CreateVariantData,
   ProductDiscountWriteData,
   ProductWriteData,
+  PublicProductFilters,
   VariantWriteData,
 } from './products.dto.js';
 
@@ -21,6 +22,42 @@ const productImageSelect = {
   isPrimary: true,
   sortOrder: true,
 } as const;
+
+const publicProductSelect = {
+  id: true,
+  name: true,
+  slug: true,
+  description: true,
+  basePrice: true,
+  discountPercent: true,
+  salePrice: true,
+  isOnSale: true,
+  createdAt: true,
+  category: {
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+    },
+  },
+  images: {
+    orderBy: [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }],
+    select: productImageSelect,
+  },
+  variants: {
+    where: { isActive: true },
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      id: true,
+      sku: true,
+      color: true,
+      size: true,
+      label: true,
+      priceOverride: true,
+      stock: true,
+    },
+  },
+};
 
 const adminProductInclude = {
   category: {
@@ -51,6 +88,77 @@ export class ProductsRepository {
   /** Ejecuta una operación compuesta en transacción ACID de PostgreSQL. */
   async runInTransaction<T>(fn: (tx: DbClient) => Promise<T>): Promise<T> {
     return prisma.$transaction((tx) => fn(tx));
+  }
+
+  /** Lista productos activos del escaparate público con filtros, búsqueda y paginación (HU-10). */
+  async findPublicCatalog(
+    filters: PublicProductFilters,
+    db: DbClient = prisma,
+  ) {
+    const search = filters.search?.trim();
+    const where = {
+      isActive: true,
+      category: {
+        isActive: true,
+        ...(filters.categorySlug ? { slug: filters.categorySlug } : {}),
+      },
+      ...(filters.onSale ? { isOnSale: true } : {}),
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search, mode: 'insensitive' as const } },
+              {
+                description: { contains: search, mode: 'insensitive' as const },
+              },
+              { slug: { contains: search, mode: 'insensitive' as const } },
+              {
+                variants: {
+                  some: {
+                    isActive: true,
+                    OR: [
+                      { color: { contains: search, mode: 'insensitive' as const } },
+                      { label: { contains: search, mode: 'insensitive' as const } },
+                      { sku: { contains: search, mode: 'insensitive' as const } },
+                    ],
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
+    };
+
+    const orderBy =
+      filters.sort === 'price_asc'
+        ? [{ basePrice: 'asc' as const }, { createdAt: 'desc' as const }]
+        : filters.sort === 'price_desc'
+          ? [{ basePrice: 'desc' as const }, { createdAt: 'desc' as const }]
+          : [{ createdAt: 'desc' as const }];
+
+    const [items, total] = await Promise.all([
+      db.product.findMany({
+        where,
+        select: publicProductSelect,
+        orderBy,
+        skip: (filters.page - 1) * filters.limit,
+        take: filters.limit,
+      }),
+      db.product.count({ where }),
+    ]);
+
+    return { items, total };
+  }
+
+  /** Obtiene un producto activo por su slug para la página de detalle público (HU-10 / HU-11). */
+  async findPublicBySlug(slug: string, db: DbClient = prisma) {
+    return db.product.findFirst({
+      where: {
+        slug,
+        isActive: true,
+        category: { isActive: true },
+      },
+      select: publicProductSelect,
+    });
   }
 
   /** Lista productos con categoría, variantes e inventario para el panel admin (HU-07). */

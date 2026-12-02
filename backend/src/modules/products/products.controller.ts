@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { AppError } from '../../shared/errors/AppError.js';
 import {
   adminProductsQuerySchema,
+  publicProductsQuerySchema,
   updateProductImageSchema,
   type UpdateProductImageDto,
   type UpdateStatusDto,
@@ -11,6 +12,18 @@ import type { ProductsService } from './products.service.js';
 
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
+
+  listPublic = async (req: Request, res: Response): Promise<void> => {
+    const query = publicProductsQuerySchema.parse(req.query);
+    const result = await this.productsService.listPublic(query);
+    res.status(200).json({ success: true, data: result });
+  };
+
+  getPublicBySlug = async (req: Request, res: Response): Promise<void> => {
+    const slug = String(req.params['slug']);
+    const product = await this.productsService.getPublicBySlug(slug);
+    res.status(200).json({ success: true, data: { product } });
+  };
 
   listAdmin = async (req: Request, res: Response): Promise<void> => {
     // Parseo seguro con Zod: evita casts inseguros (`as unknown as`) y aplica trim

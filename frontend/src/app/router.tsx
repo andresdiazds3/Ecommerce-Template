@@ -10,6 +10,7 @@ import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
 import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
 import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage';
+import { CatalogPage } from '@/features/catalog/pages/CatalogPage';
 import { HomePage } from '@/features/catalog/pages/HomePage';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
@@ -21,6 +22,15 @@ export const router = createBrowserRouter([
     element: <StoreLayout />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: 'catalogo', element: <CatalogPage /> },
+      {
+        path: 'producto/:slug',
+        element: (
+          <div className="py-12 text-center text-sm text-zinc-600">
+            Detalle de producto con galería y selector de variantes — disponible en HU-11.
+          </div>
+        ),
+      },
       {
         element: <ProtectedRoute requireVerifiedEmail />,
         children: [
