@@ -39,7 +39,7 @@
 - [x] **HU-14** *(D7)* — Portal `Mis Pedidos` (`/api/orders/me` + `MyOrdersPage`) con vinculación automática de compras de invitado.
 
 ### Sprint 3 (07 Dic – 10 Dic | Días 8–11)
-- [ ] **HU-15** *(D8)* — Checkout server-side y preferencia Mercado Pago Checkout Pro.
+- [x] **HU-15** *(D8)* — Checkout server-side y orden Mercado Pago Checkout Pro vía **Orders API (`POST /v1/orders`)** (`/api/checkout/quote`, `/api/checkout/mercadopago`, `IPaymentProvider` + `CheckoutPage` con Meta Astryx).
 - [ ] **HU-16** *(D8–D9)* — Webhooks Mercado Pago con HMAC-SHA256 (`timingSafeEqual`) e idempotencia.
 - [ ] **HU-17** *(D9–D10)* — Descuento atómico de stock y alerta `PAID_OUT_OF_STOCK`.
 - [ ] **HU-18** *(D10)* — Pantallas de resultado post-checkout (Success/Pending/Failure) sin mutar DB.

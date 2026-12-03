@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { env } from '../../config/env.js';
 import { AppError } from '../errors/AppError.js';
+import { sanitizeForLog } from '../utils/logSanitizer.js';
 
 /** Captura rutas inexistentes y delega al manejador centralizado. */
 export function notFoundHandler(
@@ -49,12 +50,8 @@ export function errorHandler(
     return;
   }
 
-  // Error inesperado: sanitiza saltos de línea (CWE-117) y nunca filtra el stack en producción
-  const safeLogMessage =
-    err instanceof Error
-      ? `${err.name}: ${err.message.replace(/[\r\n]/g, ' ')}`
-      : 'Error desconocido';
-  console.error('[UNHANDLED ERROR]', safeLogMessage);
+  // Error inesperado: sanitiza caracteres de control (CWE-117) y nunca filtra el stack en producción
+  console.error('[UNHANDLED ERROR]', sanitizeForLog(err));
 
   res.status(500).json({
     success: false,

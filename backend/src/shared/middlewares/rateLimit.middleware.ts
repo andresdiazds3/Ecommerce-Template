@@ -35,3 +35,22 @@ export const apiRateLimiter = rateLimit({
     },
   },
 });
+
+/**
+ * Limitador específico para cotización y creación de órdenes en Checkout (HU-15 / HU-19).
+ * Previene abuso automatizado contra el inventario y llamadas masivas a Mercado Pago.
+ */
+export const checkoutRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutos
+  max: 40,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: 'TOO_MANY_REQUESTS',
+      message:
+        'Demasiados intentos de checkout. Por favor espera unos minutos antes de intentar de nuevo.',
+    },
+  },
+});

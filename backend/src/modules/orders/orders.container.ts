@@ -1,8 +1,13 @@
+import { MercadoPagoPaymentProvider } from '../../shared/providers/payments/mercadopago.payment.js';
 import { OrdersController } from './orders.controller.js';
 import { OrdersRepository } from './orders.repository.js';
 import { OrdersService } from './orders.service.js';
 
 const ordersRepository = new OrdersRepository();
-const ordersService = new OrdersService(ordersRepository);
+const paymentProvider = new MercadoPagoPaymentProvider();
+export const ordersService = new OrdersService(
+  ordersRepository,
+  paymentProvider,
+);
 
 export const ordersController = new OrdersController(ordersService);

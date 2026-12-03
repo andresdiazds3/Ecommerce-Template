@@ -15,6 +15,8 @@ import { CartPage } from '@/features/cart/pages/CartPage';
 import { CatalogPage } from '@/features/catalog/pages/CatalogPage';
 import { HomePage } from '@/features/catalog/pages/HomePage';
 import { ProductDetailPage } from '@/features/catalog/pages/ProductDetailPage';
+import { CheckoutPage } from '@/features/checkout/pages/CheckoutPage';
+import { CheckoutResultBridgePage } from '@/features/checkout/pages/CheckoutResultBridgePage';
 import { MyOrdersPage } from '@/features/orders/pages/MyOrdersPage';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
@@ -30,14 +32,8 @@ export const router = createBrowserRouter([
       { path: 'producto/:slug', element: <ProductDetailPage /> },
       { path: 'nosotros', element: <AboutPage /> },
       { path: 'carrito', element: <CartPage /> },
-      {
-        path: 'checkout',
-        element: (
-          <div className="py-12 text-center text-sm text-zinc-600">
-            Checkout server-side (Mercado Pago y Transferencia) — disponible en HU-15 y HU-19.
-          </div>
-        ),
-      },
+      { path: 'checkout', element: <CheckoutPage /> },
+      { path: 'checkout/resultado', element: <CheckoutResultBridgePage /> },
       {
         element: <ProtectedRoute requireVerifiedEmail />,
         children: [

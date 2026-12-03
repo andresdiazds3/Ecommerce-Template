@@ -1,13 +1,42 @@
 import { Router } from 'express';
-import { authenticate } from '../../shared/middlewares/auth.middleware.js';
-import { apiRateLimiter } from '../../shared/middlewares/rateLimit.middleware.js';
+import {
+  authenticate,
+  optionalAuthenticate,
+} from '../../shared/middlewares/auth.middleware.js';
+import {
+  apiRateLimiter,
+  checkoutRateLimiter,
+} from '../../shared/middlewares/rateLimit.middleware.js';
 import { requireVerifiedEmail } from '../../shared/middlewares/role.middleware.js';
 import { validate } from '../../shared/middlewares/validate.middleware.js';
 import { ordersController } from './orders.container.js';
-import { myOrdersQuerySchema, orderIdParamSchema } from './orders.dto.js';
+import {
+  checkoutQuoteSchema,
+  createMercadoPagoCheckoutSchema,
+  myOrdersQuerySchema,
+  orderIdParamSchema,
+} from './orders.dto.js';
 
 /**
- * Rutas privadas del portal `Mis Pedidos` (`/api/orders`).
+ * Rutas públicas/híbridas de Checkout (`/api/checkout` — HU-15).
+ * Admiten tanto **Guest Checkout** como usuarios autenticados vía `optionalAuthenticate`.
+ */
+const checkoutRouter = Router();
+checkoutRouter.use(checkoutRateLimiter, optionalAuthenticate);
+
+checkoutRouter.post(
+  '/quote',
+  validate({ body: checkoutQuoteSchema }),
+  ordersController.quoteCheckout,
+);
+checkoutRouter.post(
+  '/mercadopago',
+  validate({ body: createMercadoPagoCheckoutSchema }),
+  ordersController.createMercadoPagoCheckout,
+);
+
+/**
+ * Rutas privadas del portal `Mis Pedidos` (`/api/orders` — HU-14).
  * Exigen JWT válido + correo verificado (`emailVerified = true`) según AGENTS.md / RF-09.
  */
 const customerOrdersRouter = Router();
@@ -24,4 +53,4 @@ customerOrdersRouter.get(
   ordersController.getMyOrderById,
 );
 
-export { customerOrdersRouter };
+export { checkoutRouter, customerOrdersRouter };

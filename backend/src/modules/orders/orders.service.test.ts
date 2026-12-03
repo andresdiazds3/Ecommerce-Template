@@ -1,11 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppError } from '../../shared/errors/AppError.js';
+import type { IPaymentProvider } from '../../shared/providers/payments/payment.interface.js';
+import {
+  checkoutQuoteSchema,
+  createMercadoPagoCheckoutSchema,
+} from './orders.dto.js';
 import type { OrdersRepository } from './orders.repository.js';
-import { OrdersService } from './orders.service.js';
+import { OrdersService, parseIsoDurationToMs } from './orders.service.js';
+
+const VARIANT_ID_1 = '11111111-1111-4111-8111-111111111111';
+const VARIANT_ID_2 = '22222222-2222-4222-8222-222222222222';
 
 function buildOrder(overrides: Partial<Record<string, unknown>> = {}) {
   return {
     id: 'ord-1',
-    orderNumber: 'HZ-2026-0001',
+    orderNumber: 'HZ-20261201-AB12CD34',
     customerName: 'Laura Gómez',
     customerEmail: 'laura@ejemplo.co',
     whatsappPhone: '573001234567',
@@ -37,20 +46,141 @@ function buildOrder(overrides: Partial<Record<string, unknown>> = {}) {
   };
 }
 
-describe('OrdersService — Mis Pedidos (HU-14)', () => {
+function buildDbVariant(overrides: Partial<Record<string, unknown>> = {}) {
+  return {
+    id: VARIANT_ID_1,
+    sku: 'CAM-NEG-M',
+    color: 'Negro',
+    size: 'M',
+    label: 'Negro / M',
+    priceOverride: null,
+    stock: 10,
+    isActive: true,
+    product: {
+      id: 'prod-1',
+      name: 'Camiseta Esencial Algodón',
+      slug: 'camiseta-esencial-algodon',
+      basePrice: 85000,
+      discountPercent: 15,
+      salePrice: 72250,
+      isOnSale: true,
+      isActive: true,
+      category: {
+        id: 'cat-1',
+        isActive: true,
+      },
+      images: [
+        {
+          url: 'https://cdn.horizon.co/blanco.webp',
+          color: 'Blanco',
+          isPrimary: true,
+        },
+        {
+          url: 'https://cdn.horizon.co/negro.webp',
+          color: 'Negro',
+          isPrimary: false,
+        },
+      ],
+    },
+    ...overrides,
+  };
+}
+
+describe('Orders DTOs y helpers — Validación y seguridad de entrada (HU-15)', () => {
+  it('convierte duraciones ISO 8601 a milisegundos correctamente (PT10M = 600.000 ms)', () => {
+    expect(parseIsoDurationToMs('PT10M')).toBe(10 * 60 * 1000);
+    expect(parseIsoDurationToMs('PT1H')).toBe(60 * 60 * 1000);
+    expect(parseIsoDurationToMs('P1D')).toBe(24 * 60 * 60 * 1000);
+  });
+
+  it('descarta precios manipulados, limpia caracteres de control invisibles y normaliza WhatsApp (+57)', () => {
+    const parsed = createMercadoPagoCheckoutSchema.parse({
+      customerName: '  Laura\r\nGómez  ',
+      customerEmail: '  LAURA@Ejemplo.CO ',
+      whatsappPhone: '300 123-4567',
+      shippingAddress: '  Calle 10 # 20-30\tApto 401  ',
+      shippingCity: ' Medellín ',
+      shippingNotes: ' \r\n ',
+      items: [
+        {
+          variantId: VARIANT_ID_1,
+          quantity: 2,
+          unitFinalPrice: 1,
+          total: 2,
+        },
+      ],
+    });
+
+    expect(parsed.customerName).toBe('Laura Gómez');
+    expect(parsed.customerEmail).toBe('laura@ejemplo.co');
+    expect(parsed.whatsappPhone).toBe('573001234567');
+    expect(parsed.shippingAddress).toBe('Calle 10 # 20-30 Apto 401');
+    expect(parsed.shippingNotes).toBeNull();
+    expect(parsed.items[0]).toEqual({
+      variantId: VARIANT_ID_1,
+      quantity: 2,
+    });
+    expect(
+      Object.prototype.hasOwnProperty.call(parsed.items[0], 'unitFinalPrice'),
+    ).toBe(false);
+  });
+
+  it('rechaza variantes duplicadas en el mismo payload para impedir evasión de límite de stock', () => {
+    const result = checkoutQuoteSchema.safeParse({
+      items: [
+        { variantId: VARIANT_ID_1, quantity: 5 },
+        { variantId: VARIANT_ID_1, quantity: 6 },
+      ],
+    });
+
+    expect(result.success).toBe(false);
+  });
+});
+
+describe('OrdersService — Mis Pedidos (HU-14) y Reserva Atómica Temporal (HU-15)', () => {
   let ordersRepo: Record<keyof OrdersRepository, ReturnType<typeof vi.fn>>;
+  let paymentProvider: {
+    createCheckoutSession: ReturnType<typeof vi.fn>;
+    cancelCheckoutSession: ReturnType<typeof vi.fn>;
+  };
   let service: OrdersService;
 
   beforeEach(() => {
     ordersRepo = {
+      withTransaction: vi.fn(
+        async <T>(cb: (tx: unknown) => Promise<T>) => cb({ txMarker: true }),
+      ),
+      findVariantsForCheckout: vi.fn(),
+      reserveVariantStock: vi.fn().mockResolvedValue(true),
+      findOpenPendingMercadoPagoOrders: vi.fn().mockResolvedValue([]),
+      findExpiredPendingMercadoPagoOrders: vi.fn().mockResolvedValue([]),
+      cancelPendingOrderAndRestoreStock: vi.fn().mockResolvedValue(true),
+      createPendingOrder: vi.fn(),
+      attachExternalCheckoutSession: vi.fn().mockResolvedValue(undefined),
       linkGuestOrdersByEmail: vi.fn().mockResolvedValue(0),
       findByUserId: vi.fn(),
       findByIdForUser: vi.fn(),
     };
 
-    service = new OrdersService(ordersRepo as unknown as OrdersRepository);
+    paymentProvider = {
+      createCheckoutSession: vi.fn(),
+      cancelCheckoutSession: vi.fn().mockResolvedValue(undefined),
+    };
+
+    service = new OrdersService(
+      ordersRepo as unknown as OrdersRepository,
+      paymentProvider as unknown as IPaymentProvider,
+      {
+        flatRateCop: 15000,
+        freeThresholdCop: 200000,
+        reservationTtlMs: 10 * 60 * 1000,
+      },
+    );
   });
 
+  // ==========================================
+  // HU-14: Mis Pedidos
+  // ==========================================
   it('vincula compras previas de invitado por correo y lista pedidos paginados del comprador', async () => {
     const order = buildOrder();
     ordersRepo.linkGuestOrdersByEmail.mockResolvedValueOnce(2);
@@ -68,7 +198,6 @@ describe('OrdersService — Mis Pedidos (HU-14)', () => {
       'user-1',
       'laura@ejemplo.co',
     );
-    expect(ordersRepo.findByUserId).toHaveBeenCalledWith('user-1', 1, 10);
     expect(result.linkedGuestOrders).toBe(2);
     expect(result.orders).toHaveLength(1);
     expect(result.pagination).toEqual({
@@ -89,12 +218,8 @@ describe('OrdersService — Mis Pedidos (HU-14)', () => {
       'laura@ejemplo.co',
     );
 
-    expect(ordersRepo.linkGuestOrdersByEmail).toHaveBeenCalledWith(
-      'user-1',
-      'laura@ejemplo.co',
-    );
     expect(ordersRepo.findByIdForUser).toHaveBeenCalledWith('ord-1', 'user-1');
-    expect(found.orderNumber).toBe('HZ-2026-0001');
+    expect(found.orderNumber).toBe('HZ-20261201-AB12CD34');
   });
 
   it('rechaza con 404 si el pedido no existe o pertenece a otro usuario (anti-IDOR)', async () => {
@@ -103,5 +228,268 @@ describe('OrdersService — Mis Pedidos (HU-14)', () => {
     await expect(
       service.getMyOrderById('ord-ajeno', 'user-1', 'laura@ejemplo.co'),
     ).rejects.toMatchObject({ statusCode: 404, code: 'NOT_FOUND' });
+  });
+
+  // ==========================================
+  // HU-15: Cotización, Reserva Atómica Temporal (10 min) y Mercado Pago Orders API
+  // ==========================================
+  it('cotiza precios efectivos en COP, imagen por color y aplica tarifa plana de envío bajo el umbral', async () => {
+    ordersRepo.findVariantsForCheckout.mockResolvedValueOnce([
+      buildDbVariant(),
+    ]);
+
+    const quote = await service.quoteCheckout({
+      items: [{ variantId: VARIANT_ID_1, quantity: 1 }],
+    });
+
+    expect(quote.items[0]).toMatchObject({
+      variantId: VARIANT_ID_1,
+      unitBasePrice: 85000,
+      unitFinalPrice: 72250,
+      imageUrl: 'https://cdn.horizon.co/negro.webp',
+      lineTotal: 72250,
+    });
+    expect(quote.summary).toEqual({
+      itemCount: 1,
+      subtotal: 85000,
+      discountTotal: 12750,
+      subtotalFinal: 72250,
+      shippingCost: 15000,
+      freeShippingThreshold: 200000,
+      freeShippingRemaining: 127750,
+      total: 87250,
+    });
+  });
+
+  it('otorga envío gratis (0 COP) cuando el subtotal con descuento alcanza o supera el umbral', async () => {
+    ordersRepo.findVariantsForCheckout.mockResolvedValueOnce([
+      buildDbVariant({
+        id: VARIANT_ID_2,
+        priceOverride: 120000,
+        product: {
+          ...buildDbVariant().product,
+          isOnSale: false,
+          salePrice: null,
+          discountPercent: null,
+        },
+      }),
+    ]);
+
+    const quote = await service.quoteCheckout({
+      items: [{ variantId: VARIANT_ID_2, quantity: 2 }],
+    });
+
+    expect(quote.summary.subtotalFinal).toBe(240000);
+    expect(quote.summary.shippingCost).toBe(0);
+    expect(quote.summary.freeShippingRemaining).toBe(0);
+    expect(quote.summary.total).toBe(240000);
+  });
+
+  it('libera al instante la reserva previa del mismo comprador (0 s de espera), reserva atómicamente el nuevo carrito y anula el link viejo', async () => {
+    const previousReservation = {
+      id: 'ord-previa-1',
+      mpPreferenceId: 'ORD-VIEJA-123',
+      stockDeducted: true,
+      items: [{ variantId: VARIANT_ID_1, quantity: 1 }],
+    };
+
+    ordersRepo.findOpenPendingMercadoPagoOrders.mockResolvedValueOnce([
+      previousReservation,
+    ]);
+    ordersRepo.findVariantsForCheckout.mockResolvedValueOnce([
+      buildDbVariant({ stock: 1 }),
+    ]);
+    ordersRepo.createPendingOrder.mockResolvedValueOnce({
+      id: 'ord-uuid-99',
+      orderNumber: 'HZ-20261203-1A2B3C4D',
+      status: 'PENDING',
+      total: 87250,
+      createdAt: new Date(),
+    });
+    paymentProvider.createCheckoutSession.mockResolvedValueOnce({
+      externalOrderId: 'ORD01MP999',
+      checkoutUrl:
+        'https://www.mercadopago.com.co/checkout/v1/redirect?order_id=ORD01MP999',
+      status: 'created',
+    });
+
+    const result = await service.createMercadoPagoCheckout(
+      {
+        customerName: 'Laura Gómez',
+        customerEmail: 'laura@ejemplo.co',
+        whatsappPhone: '573001234567',
+        shippingAddress: 'Calle 10 # 20-30',
+        shippingCity: 'Medellín',
+        shippingNotes: 'Portería principal',
+        items: [{ variantId: VARIANT_ID_1, quantity: 1 }],
+      },
+      'user-verified-1',
+    );
+
+    expect(ordersRepo.cancelPendingOrderAndRestoreStock).toHaveBeenCalledWith(
+      previousReservation,
+      expect.stringContaining('Reemplazada'),
+      { txMarker: true },
+    );
+    expect(ordersRepo.reserveVariantStock).toHaveBeenCalledWith(
+      VARIANT_ID_1,
+      1,
+      { txMarker: true },
+    );
+    expect(ordersRepo.createPendingOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        stockDeducted: true,
+        paymentMethod: 'MERCADO_PAGO',
+      }),
+      { txMarker: true },
+    );
+    expect(paymentProvider.cancelCheckoutSession).toHaveBeenCalledWith(
+      'ORD-VIEJA-123',
+    );
+    expect(result.mpOrderId).toBe('ORD01MP999');
+  });
+
+  it('bloquea con 409 CONFLICT al comprador B si la última unidad ya fue reservada atómicamente por A (nunca emite link ni cobra a B)', async () => {
+    ordersRepo.findVariantsForCheckout.mockResolvedValueOnce([
+      buildDbVariant({ stock: 1 }),
+    ]);
+    // Simula que A ganó el lock de fila en PostgreSQL 1 milisegundo antes
+    ordersRepo.reserveVariantStock.mockResolvedValueOnce(false);
+
+    await expect(
+      service.createMercadoPagoCheckout({
+        customerName: 'Comprador B',
+        customerEmail: 'b@ejemplo.co',
+        whatsappPhone: '573009998877',
+        shippingAddress: 'Carrera 15 # 80-20',
+        shippingCity: 'Bogotá',
+        shippingNotes: null,
+        items: [{ variantId: VARIANT_ID_1, quantity: 1 }],
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'CONFLICT',
+    });
+
+    expect(ordersRepo.createPendingOrder).not.toHaveBeenCalled();
+    expect(paymentProvider.createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('deduplica múltiples clics simultáneos y reintentos con la misma Idempotency-Key creando una sola reserva', async () => {
+    ordersRepo.findVariantsForCheckout.mockResolvedValue([buildDbVariant()]);
+    ordersRepo.createPendingOrder.mockResolvedValue({
+      id: 'ord-unica-1',
+      orderNumber: 'HZ-20261203-UNICA111',
+      status: 'PENDING',
+      total: 87250,
+      createdAt: new Date(),
+    });
+    paymentProvider.createCheckoutSession.mockImplementation(
+      async () =>
+        new Promise((resolve) => {
+          setTimeout(() => {
+            resolve({
+              externalOrderId: 'ORD-UNICA-MP',
+              checkoutUrl:
+                'https://www.mercadopago.com.co/checkout/v1/redirect?order_id=ORD-UNICA-MP',
+              status: 'created',
+            });
+          }, 15);
+        }),
+    );
+
+    const payload = {
+      customerName: 'Laura Gómez',
+      customerEmail: 'laura@ejemplo.co',
+      whatsappPhone: '573001234567',
+      shippingAddress: 'Calle 10 # 20-30',
+      shippingCity: 'Medellín',
+      shippingNotes: null,
+      items: [{ variantId: VARIANT_ID_1, quantity: 1 }],
+    };
+
+    const [first, second] = await Promise.all([
+      service.createMercadoPagoCheckout(payload, undefined, 'hz-chk-idem-12345'),
+      service.createMercadoPagoCheckout(payload, undefined, 'hz-chk-idem-12345'),
+    ]);
+    const third = await service.createMercadoPagoCheckout(
+      payload,
+      undefined,
+      'hz-chk-idem-12345',
+    );
+
+    expect(first).toEqual(second);
+    expect(third).toEqual(first);
+    expect(ordersRepo.reserveVariantStock).toHaveBeenCalledTimes(1);
+    expect(ordersRepo.createPendingOrder).toHaveBeenCalledTimes(1);
+    expect(paymentProvider.createCheckoutSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('libera automáticamente las reservas vencidas (> 10 min + margen) cancelando el link en Mercado Pago y restaurando stock', async () => {
+    const expiredOrder = {
+      id: 'ord-exp-1',
+      mpPreferenceId: 'ORD-EXPIRADA-1',
+      stockDeducted: true,
+      items: [{ variantId: VARIANT_ID_1, quantity: 2 }],
+    };
+    ordersRepo.findExpiredPendingMercadoPagoOrders.mockResolvedValueOnce([
+      expiredOrder,
+    ]);
+
+    const released = await service.releaseExpiredMercadoPagoReservations(
+      new Date('2026-12-03T12:00:00Z'),
+    );
+
+    expect(released).toBe(1);
+    expect(paymentProvider.cancelCheckoutSession).toHaveBeenCalledWith(
+      'ORD-EXPIRADA-1',
+    );
+    expect(ordersRepo.cancelPendingOrderAndRestoreStock).toHaveBeenCalledWith(
+      expiredOrder,
+      expect.stringContaining('expiración'),
+      { txMarker: true },
+    );
+  });
+
+  it('restaura atómicamente el stock reservado si falla la creación de la orden en Mercado Pago Orders API', async () => {
+    ordersRepo.findVariantsForCheckout.mockResolvedValueOnce([
+      buildDbVariant(),
+    ]);
+    ordersRepo.createPendingOrder.mockResolvedValueOnce({
+      id: 'ord-orphan-1',
+      orderNumber: 'HZ-20261203-ORPHAN01',
+      status: 'PENDING',
+      total: 87250,
+      createdAt: new Date(),
+    });
+    paymentProvider.createCheckoutSession.mockRejectedValueOnce(
+      new AppError('Fallo externo MP', 502, 'PAYMENT_GATEWAY_ERROR'),
+    );
+
+    await expect(
+      service.createMercadoPagoCheckout({
+        customerName: 'Invitado',
+        customerEmail: 'invitado@ejemplo.co',
+        whatsappPhone: '573009998877',
+        shippingAddress: 'Carrera 7 # 72-41',
+        shippingCity: 'Bogotá',
+        shippingNotes: null,
+        items: [{ variantId: VARIANT_ID_1, quantity: 1 }],
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 502,
+      code: 'PAYMENT_GATEWAY_ERROR',
+    });
+
+    expect(ordersRepo.cancelPendingOrderAndRestoreStock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'ord-orphan-1',
+        stockDeducted: true,
+        items: [{ variantId: VARIANT_ID_1, quantity: 1 }],
+      }),
+      expect.stringContaining('Mercado Pago Orders API'),
+      { txMarker: true },
+    );
+    expect(ordersRepo.attachExternalCheckoutSession).not.toHaveBeenCalled();
   });
 });

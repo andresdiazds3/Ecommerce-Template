@@ -70,3 +70,55 @@ export async function authenticate(
     next(AppError.unauthorized('Token expirado o inválido'));
   }
 }
+
+/**
+ * Middleware de autenticación opcional para flujos híbridos como Checkout (HU-15 / RF-08).
+ *
+ * - Si el comprador envía un JWT Bearer válido y su cuenta sigue activa, adjunta `req.user`
+ *   para asociar `Order.userId` de inmediato.
+ * - Si no envía token o el token almacenado en el navegador expiró, continúa como invitado
+ *   (`req.user = undefined`) sin bloquear la conversión; el pedido igual podrá vincularse
+ *   después mediante `customerEmail` verificado (HU-14).
+ */
+export async function optionalAuthenticate(
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const authHeader = req.headers.authorization;
+  const token =
+    typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+      ? authHeader.slice(7).trim()
+      : '';
+
+  if (!token) {
+    next();
+    return;
+  }
+
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET, {
+      algorithms: ['HS256'],
+    }) as JwtPayload;
+
+    if (!decoded.sub) {
+      next();
+      return;
+    }
+
+    const user = await userLookupRepository.findById(decoded.sub);
+    if (user && user.isActive) {
+      req.user = {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        role: user.role,
+        emailVerified: user.emailVerified,
+      };
+    }
+  } catch {
+    // Token expirado o inválido: degradación limpia a Guest Checkout sin abortar la compra
+  }
+
+  next();
+}

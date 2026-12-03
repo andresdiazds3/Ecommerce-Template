@@ -9,6 +9,7 @@ import {
   detectImageFormat,
   MAX_IMAGE_SIZE_BYTES,
 } from '../../shared/utils/imageValidation.js';
+import { sanitizeForLog } from '../../shared/utils/logSanitizer.js';
 import {
   calculateEffectivePrice,
   calculateVariantEffectivePrice,
@@ -529,13 +530,9 @@ export class ProductsService {
     } catch (error) {
       // Compensación: evita dejar archivos huérfanos en R2 si falla PostgreSQL
       await this.storageProvider.delete(uploaded.key).catch((cleanupError) => {
-        const reason =
-          cleanupError instanceof Error
-            ? cleanupError.message.replace(/[\r\n]/g, ' ')
-            : 'Error desconocido';
         console.error(
           '[R2 ROLLBACK ERROR] Falló limpieza de archivo temporal:',
-          reason,
+          sanitizeForLog(cleanupError),
         );
       });
       throw error;

@@ -28,12 +28,21 @@ export interface CartSummary {
   total: number;
 }
 
+export interface ServerCartSyncItem {
+  variantId: string;
+  unitBasePrice: number;
+  unitFinalPrice: number;
+  availableStock: number;
+  imageUrl: string | null;
+}
+
 interface CartStoreState {
   items: CartItem[];
   isDrawerOpen: boolean;
   addItem: (item: AddCartItemInput, quantity?: number) => void;
   updateQuantity: (variantId: string, quantity: number) => void;
   removeItem: (variantId: string) => void;
+  syncServerItems: (serverItems: ServerCartSyncItem[]) => void;
   clearCart: () => void;
   openDrawer: () => void;
   closeDrawer: () => void;
@@ -140,6 +149,41 @@ export const useCartStore = create<CartStoreState>()(
         set((state) => ({
           items: state.items.filter((item) => item.variantId !== variantId),
         })),
+
+      syncServerItems: (serverItems) =>
+        set((state) => {
+          const byVariantId = new Map(
+            serverItems.map((item) => [item.variantId, item]),
+          );
+          let hasChanges = false;
+
+          const nextItems = state.items.map((localItem) => {
+            const fresh = byVariantId.get(localItem.variantId);
+            if (!fresh) return localItem;
+
+            const updatedImageUrl = fresh.imageUrl ?? localItem.imageUrl;
+            if (
+              localItem.unitBasePrice === fresh.unitBasePrice &&
+              localItem.unitFinalPrice === fresh.unitFinalPrice &&
+              localItem.maxStock === fresh.availableStock &&
+              localItem.imageUrl === updatedImageUrl
+            ) {
+              return localItem;
+            }
+
+            hasChanges = true;
+            return {
+              ...localItem,
+              unitBasePrice: fresh.unitBasePrice,
+              unitFinalPrice: fresh.unitFinalPrice,
+              maxStock: fresh.availableStock,
+              imageUrl: updatedImageUrl,
+            };
+          });
+
+          // Evita re-renders innecesarios si los precios y stock ya estaban al día
+          return hasChanges ? { items: nextItems } : state;
+        }),
 
       clearCart: () => set({ items: [] }),
       openDrawer: () => set({ isDrawerOpen: true }),

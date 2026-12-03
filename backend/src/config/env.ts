@@ -20,7 +20,21 @@ const envSchema = z.object({
     .min(32, 'JWT_SECRET debe tener al menos 32 caracteres'),
   JWT_EXPIRES_IN: z.string().default('7d'),
 
+  // Parámetros comerciales de envío calculados 100% en servidor (COP enteros, RF-10)
+  SHIPPING_FLAT_RATE_COP: z.coerce.number().int().min(0).default(15000),
+  FREE_SHIPPING_THRESHOLD_COP: z.coerce.number().int().min(0).default(200000),
+
   // Integraciones externas (se activan en Sprints 2 y 3)
+  // BACKEND_PUBLIC_URL (HTTPS) se usa como callback_url en Mercado Pago Orders API (HU-15/HU-16)
+  BACKEND_PUBLIC_URL: z.string().url().optional(),
+  // Duración ISO 8601 de vigencia del link Checkout Pro (default PT10M = 10 min para reserva atómica corta)
+  MP_ORDER_EXPIRATION: z
+    .string()
+    .regex(
+      /^(PT([5-9]|[1-5][0-9])M|PT([1-9]|1[0-9]|2[0-4])H|P1D)$/,
+      'MP_ORDER_EXPIRATION debe ser una duración ISO 8601 válida entre PT5M y P1D (ej. PT10M)',
+    )
+    .default('PT10M'),
   MP_ACCESS_TOKEN: z.string().optional(),
   MP_WEBHOOK_SECRET: z.string().optional(),
   R2_ACCOUNT_ID: z.string().optional(),

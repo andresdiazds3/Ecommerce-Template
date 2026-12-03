@@ -1,9 +1,10 @@
 import { env } from '../../../config/env.js';
+import { sanitizeForLog } from '../../utils/logSanitizer.js';
 import type { IEmailProvider, OrderEmailData } from './email.interface.js';
 
 /**
  * Implementación de desarrollo para correos transaccionales.
- * Solo imprime en `development` y evita interpolar variables de `process.env`.
+ * Solo imprime en `development`, sanitiza entradas contra CWE-117 y evita interpolar `process.env`.
  */
 export class ConsoleEmailProvider implements IEmailProvider {
   async sendVerificationOtp(
@@ -13,7 +14,7 @@ export class ConsoleEmailProvider implements IEmailProvider {
   ): Promise<void> {
     if (env.NODE_ENV !== 'development') return;
     console.info(
-      `[EMAIL:VERIFY_OTP] Para: ${to} (${fullName}) | Código OTP (15 min): ${otp}`,
+      `[EMAIL:VERIFY_OTP] Para: ${sanitizeForLog(to, 120)} (${sanitizeForLog(fullName, 80)}) | Código OTP (15 min): ${sanitizeForLog(otp, 16)}`,
     );
   }
 
@@ -25,14 +26,14 @@ export class ConsoleEmailProvider implements IEmailProvider {
     if (env.NODE_ENV !== 'development') return;
     const token = new URL(resetUrl).searchParams.get('token') ?? '';
     console.info(
-      `[EMAIL:RESET_PASSWORD] Para: ${to} (${fullName}) | Abre: /reset-password?token=${token}`,
+      `[EMAIL:RESET_PASSWORD] Para: ${sanitizeForLog(to, 120)} (${sanitizeForLog(fullName, 80)}) | Abre: /reset-password?token=${sanitizeForLog(token, 128)}`,
     );
   }
 
   async sendOrderConfirmation(to: string, data: OrderEmailData): Promise<void> {
     if (env.NODE_ENV !== 'development') return;
     console.info(
-      `[EMAIL:ORDER_CONFIRMATION] Para: ${to} | Orden: ${data.orderNumber} | Total: $${data.total} COP`,
+      `[EMAIL:ORDER_CONFIRMATION] Para: ${sanitizeForLog(to, 120)} | Orden: ${sanitizeForLog(data.orderNumber, 40)} | Total: $${data.total} COP`,
     );
   }
 }
