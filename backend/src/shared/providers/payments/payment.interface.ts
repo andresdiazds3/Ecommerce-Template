@@ -1,10 +1,10 @@
 /**
- * Contrato desacoplado de pasarela de pagos en línea (HU-15 / RF-11).
+ * Contrato desacoplado de pasarela de pagos en línea (HU-15, HU-16 / RF-11, RF-12).
  *
  * Aísla la lógica de dominio de Horizon Commerce Core respecto al SDK externo.
- * En Mercado Pago se implementa sobre la **Orders API (`POST /v1/orders`)** con
- * `type: "online"` y `processing_mode: "manual"` (Checkout Pro moderno), reemplazando
- * la API legada de Preferences (`/checkout/preferences`) próxima a descontinuarse.
+ * En Mercado Pago se implementa sobre la **Orders API (`POST /v1/orders`, `GET /v1/orders/{id}`,
+ * `POST /v1/orders/{id}/cancel`)** y soporta consulta de pagos (`GET /v1/payments/{id}`) como
+ * respaldo si la cuenta emite notificaciones del tópico `payment`.
  */
 
 export interface PaymentLineItem {
@@ -52,6 +52,31 @@ export interface CheckoutSessionResult {
   status: string;
 }
 
+/**
+ * Estado verificado servidor-a-servidor de una orden o pago en Mercado Pago (HU-16).
+ * Nunca se confía en el payload del webhook sin consultar primero la API oficial.
+ */
+export interface VerifiedExternalPaymentState {
+  /** Tipo de recurso consultado (`order` para Orders API o `payment` para Payments API). */
+  resourceType: 'order' | 'payment';
+  /** Identificador del recurso en Mercado Pago (`ORD...` o ID numérico de pago). */
+  resourceId: string;
+  /** UUID de `Order.id` en nuestra base de datos (`external_reference`). */
+  externalReference: string | null;
+  /** ID de la transacción de pago asociada (para guardar en `Order.mpPaymentId`). */
+  paymentTransactionId: string | null;
+  /** Estado crudo devuelto por Mercado Pago (`processed`, `approved`, `canceled`, `expired`, etc.). */
+  status: string;
+  /** Detalle del estado (`accredited`, `expired`, `rejected_by_issuer`, etc.). */
+  statusDetail: string | null;
+  /** Monto total declarado de la orden en COP enteros. */
+  totalAmountCop: number;
+  /** Monto efectivamente acreditado/pagado en COP enteros. */
+  paidAmountCop: number;
+  /** Snapshot JSON auditable para persistir en `WebhookEvent.payload`. */
+  rawSnapshot: Record<string, unknown>;
+}
+
 export interface IPaymentProvider {
   /**
    * Crea una orden de pago en modo Checkout Pro (`online` + `manual`) y devuelve
@@ -63,8 +88,18 @@ export interface IPaymentProvider {
 
   /**
    * Cancela una orden de pago abierta aún no capturada (`POST /v1/orders/{id}/cancel`).
-   * Se usa en modo best-effort cuando el comprador inicia un nuevo checkout reemplazando
-   * un link previo sin pagar, evitando links duplicados vivos en distintas pestañas.
    */
   cancelCheckoutSession(externalOrderId: string): Promise<void>;
+
+  /**
+   * Consulta servidor-a-servidor el estado real de una orden (`GET /v1/orders/{id}`).
+   */
+  getOrderStatus(
+    externalOrderId: string,
+  ): Promise<VerifiedExternalPaymentState>;
+
+  /**
+   * Consulta servidor-a-servidor el estado real de un pago (`GET /v1/payments/{id}`).
+   */
+  getPaymentStatus(paymentId: string): Promise<VerifiedExternalPaymentState>;
 }

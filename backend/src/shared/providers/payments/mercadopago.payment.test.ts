@@ -236,4 +236,38 @@ describe('MercadoPagoPaymentProvider — Orders API (/v1/orders)', () => {
     );
     consoleSpy.mockRestore();
   });
+
+  it('consulta el estado real de una orden vía GET /v1/orders/{id} (getOrderStatus)', async () => {
+    const getOrderSpy = vi.spyOn(Order.prototype, 'get').mockResolvedValueOnce({
+      id: 'ORDTST01M8YD',
+      status: 'processed',
+      status_detail: 'accredited',
+      external_reference: '550e8400-e29b-41d4-a716-446655440000',
+      total_amount: '87250',
+      total_paid_amount: '87250',
+      transactions: {
+        payments: [{ id: 'PAY01M8YD', status: 'processed', paid_amount: '87250' }],
+      },
+      api_response: { status: 200, headers: [] },
+    } as never);
+
+    const provider = new MercadoPagoPaymentProvider({
+      accessToken: 'TEST-token',
+      frontendUrl: 'http://localhost:5173',
+    });
+
+    const verified = await provider.getOrderStatus('ORDTST01M8YD');
+
+    expect(getOrderSpy).toHaveBeenCalledWith({ id: 'ORDTST01M8YD' });
+    expect(verified).toMatchObject({
+      resourceType: 'order',
+      resourceId: 'ORDTST01M8YD',
+      externalReference: '550e8400-e29b-41d4-a716-446655440000',
+      paymentTransactionId: 'PAY01M8YD',
+      status: 'processed',
+      statusDetail: 'accredited',
+      totalAmountCop: 87250,
+      paidAmountCop: 87250,
+    });
+  });
 });

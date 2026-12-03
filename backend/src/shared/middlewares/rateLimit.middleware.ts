@@ -54,3 +54,21 @@ export const checkoutRateLimiter = rateLimit({
     },
   },
 });
+
+/**
+ * Limitador específico para notificaciones entrantes de webhooks (Mercado Pago).
+ * Permite ráfagas legítimas de la pasarela sin abrir la puerta a flooding descontrolado.
+ */
+export const webhookRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutos
+  max: 300,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: 'TOO_MANY_REQUESTS',
+      message: 'Demasiadas notificaciones entrantes. Reintenta en unos minutos.',
+    },
+  },
+});

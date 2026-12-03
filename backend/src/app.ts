@@ -18,6 +18,7 @@ import {
   adminProductsRouter,
   publicProductsRouter,
 } from './modules/products/products.routes.js';
+import { webhooksRouter } from './modules/webhooks/webhooks.routes.js';
 import {
   errorHandler,
   notFoundHandler,
@@ -57,6 +58,7 @@ export function createApp() {
   app.use('/api/products', publicProductsRouter);
   app.use('/api/checkout', checkoutRouter);
   app.use('/api/orders', customerOrdersRouter);
+  app.use('/api/webhooks', webhooksRouter);
   app.use('/api/admin/users', adminUsersRouter);
   app.use('/api/admin/categories', adminCategoriesRouter);
   app.use('/api/admin/products', adminProductsRouter);

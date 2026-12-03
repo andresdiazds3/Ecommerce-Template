@@ -1,4 +1,9 @@
-import { MercadoPagoConfig, MercadoPagoError, Order } from 'mercadopago';
+import {
+  MercadoPagoConfig,
+  MercadoPagoError,
+  Order,
+  Payment,
+} from 'mercadopago';
 import type { CreateOrderRequest } from 'mercadopago/dist/clients/order/create/types.js';
 import { env } from '../../../config/env.js';
 import { AppError } from '../../errors/AppError.js';
@@ -7,6 +12,7 @@ import type {
   CheckoutSessionResult,
   CreateCheckoutSessionInput,
   IPaymentProvider,
+  VerifiedExternalPaymentState,
 } from './payment.interface.js';
 
 export interface MercadoPagoProviderOptions {
@@ -252,6 +258,129 @@ export class MercadoPagoPaymentProvider implements IPaymentProvider {
       // Best-effort: si ya estaba expirada o en transición en MP, registramos de forma segura sin abortar el nuevo cobro
       console.warn(
         `[MERCADOPAGO CANCEL WARN] externalOrderId=${sanitizeForLog(cleanId, 64)} msg=${sanitizeForLog(error)}`,
+      );
+    }
+  }
+
+  /**
+   * Consulta servidor-a-servidor `GET /v1/orders/{id}` tras validar la firma HMAC del webhook (HU-16).
+   */
+  async getOrderStatus(
+    externalOrderId: string,
+  ): Promise<VerifiedExternalPaymentState> {
+    const cleanId = externalOrderId.trim();
+    const orderClient = this.createOrderClient(`hz-get-order-${cleanId}`);
+
+    try {
+      const response = await orderClient.get({ id: cleanId });
+      const firstPayment = response.transactions?.payments?.[0];
+      const totalAmountCop = Math.round(Number(response.total_amount ?? 0));
+      const paidAmountCop = Math.round(
+        Number(
+          response.total_paid_amount ??
+            firstPayment?.paid_amount ??
+            (response.status === 'processed' ? response.total_amount : 0),
+        ),
+      );
+
+      return {
+        resourceType: 'order',
+        resourceId: response.id ?? cleanId,
+        externalReference: response.external_reference ?? null,
+        paymentTransactionId: firstPayment?.id ?? response.id ?? cleanId,
+        status: (response.status ?? 'unknown').toLowerCase(),
+        statusDetail: response.status_detail?.toLowerCase() ?? null,
+        totalAmountCop: Number.isFinite(totalAmountCop) ? totalAmountCop : 0,
+        paidAmountCop: Number.isFinite(paidAmountCop) ? paidAmountCop : 0,
+        rawSnapshot: {
+          id: response.id ?? cleanId,
+          status: response.status ?? null,
+          status_detail: response.status_detail ?? null,
+          external_reference: response.external_reference ?? null,
+          total_amount: response.total_amount ?? null,
+          total_paid_amount: response.total_paid_amount ?? null,
+          payment_id: firstPayment?.id ?? null,
+          payment_status: firstPayment?.status ?? null,
+        },
+      };
+    } catch (error) {
+      if (error instanceof AppError) {
+        throw error;
+      }
+      console.error(
+        `[MERCADOPAGO GET ORDER ERROR] id=${sanitizeForLog(cleanId, 64)} msg=${sanitizeForLog(error)}`,
+      );
+      throw new AppError(
+        'No fue posible verificar el estado de la orden en Mercado Pago.',
+        502,
+        'PAYMENT_GATEWAY_ERROR',
+      );
+    }
+  }
+
+  /**
+   * Consulta servidor-a-servidor `GET /v1/payments/{id}` como respaldo para notificaciones de tópico `payment`.
+   */
+  async getPaymentStatus(
+    paymentId: string,
+  ): Promise<VerifiedExternalPaymentState> {
+    const cleanId = paymentId.trim();
+    const token = this.accessToken?.trim();
+    if (!token) {
+      throw new AppError(
+        'El pago en línea con Mercado Pago no está disponible temporalmente.',
+        503,
+        'PAYMENT_PROVIDER_UNAVAILABLE',
+      );
+    }
+
+    const paymentClient = new Payment(
+      new MercadoPagoConfig({
+        accessToken: token,
+        options: { timeout: 10_000 },
+      }),
+    );
+
+    try {
+      const response = await paymentClient.get({ id: cleanId });
+      const totalAmountCop = Math.round(
+        Number(response.transaction_amount ?? 0),
+      );
+      const paidAmountCop = Math.round(
+        Number(
+          response.transaction_details?.total_paid_amount ??
+            (response.status === 'approved' ? response.transaction_amount : 0),
+        ),
+      );
+
+      return {
+        resourceType: 'payment',
+        resourceId: String(response.id ?? cleanId),
+        externalReference: response.external_reference ?? null,
+        paymentTransactionId: String(response.id ?? cleanId),
+        status: (response.status ?? 'unknown').toLowerCase(),
+        statusDetail: response.status_detail?.toLowerCase() ?? null,
+        totalAmountCop: Number.isFinite(totalAmountCop) ? totalAmountCop : 0,
+        paidAmountCop: Number.isFinite(paidAmountCop) ? paidAmountCop : 0,
+        rawSnapshot: {
+          id: response.id ?? cleanId,
+          status: response.status ?? null,
+          status_detail: response.status_detail ?? null,
+          external_reference: response.external_reference ?? null,
+          transaction_amount: response.transaction_amount ?? null,
+        },
+      };
+    } catch (error) {
+      if (error instanceof AppError) {
+        throw error;
+      }
+      console.error(
+        `[MERCADOPAGO GET PAYMENT ERROR] id=${sanitizeForLog(cleanId, 64)} msg=${sanitizeForLog(error)}`,
+      );
+      throw new AppError(
+        'No fue posible verificar el estado del pago en Mercado Pago.',
+        502,
+        'PAYMENT_GATEWAY_ERROR',
       );
     }
   }
