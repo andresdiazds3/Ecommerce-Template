@@ -27,10 +27,20 @@ export type TokenType = (typeof TokenType)[keyof typeof TokenType]
 
 export const PaymentMethod = {
   MERCADO_PAGO: 'MERCADO_PAGO',
-  BANK_TRANSFER: 'BANK_TRANSFER'
+  BANK_TRANSFER: 'BANK_TRANSFER',
+  CASH_ON_DELIVERY: 'CASH_ON_DELIVERY'
 } as const
 
 export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod]
+
+
+export const ShippingMode = {
+  FLAT_NATIONAL: 'FLAT_NATIONAL',
+  LOCAL_AND_NATIONAL: 'LOCAL_AND_NATIONAL',
+  FREE_ALL: 'FREE_ALL'
+} as const
+
+export type ShippingMode = (typeof ShippingMode)[keyof typeof ShippingMode]
 
 
 export const OrderStatus = {

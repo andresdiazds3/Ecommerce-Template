@@ -41,9 +41,9 @@
 ### Sprint 3 (07 Dic – 10 Dic | Días 8–11)
 - [x] **HU-15** *(D8)* — Checkout server-side, reserva atómica temporal (`PT10M`) y orden Mercado Pago Checkout Pro vía **Orders API (`POST /v1/orders`)** (`/api/checkout/quote`, `/api/checkout/mercadopago`, `IPaymentProvider` + `CheckoutPage` con Meta Astryx).
 - [x] **HU-16** *(D8–D9)* — Webhooks Mercado Pago (`/api/webhooks/mercadopago`) con validación HMAC-SHA256 (`timingSafeEqual`), anti-replay, consulta servidor-a-servidor (`GET /v1/orders/{id}` / `GET /v1/payments/{id}`), idempotencia ACID en `WebhookEvent` y confirmación/restauración de órdenes.
-- [ ] **HU-17** *(D9–D10)* — Descuento atómico de stock y alerta `PAID_OUT_OF_STOCK`.
-- [ ] **HU-18** *(D10)* — Pantallas de resultado post-checkout (Success/Pending/Failure) sin mutar DB.
-- [ ] **HU-19** *(D10–D11)* — Checkout por transferencia bancaria con WhatsApp (`+57`) y reserva de stock.
+- [x] **HU-17** *(D9–D10)* — Descuento/reserva atómica de stock (`stock >= quantity`, `PT10M`, liberación automática) y red de seguridad `PAID_OUT_OF_STOCK`.
+- [x] **HU-18** *(D10)* — Pantallas definitivas de resultado post-checkout (`CheckoutResultPage`: Success con animación / Pending / Failure) sin mutar DB y limpieza condicional del carrito.
+- [x] **HU-19** *(D10–D11)* — Checkout por transferencia bancaria (`/api/checkout/bank-transfer`, orden `PENDING_TRANSFER`, reserva atómica de stock, instrucciones bancarias y botón WhatsApp `+57` en `BankTransferConfirmationPage`).
 - [ ] **HU-20** *(D11)* — Panel admin de gestión y filtrado de pedidos.
 - [ ] **HU-21** *(D11)* — Botón `Contactar por WhatsApp` en 1 clic con mensaje dinámico.
 

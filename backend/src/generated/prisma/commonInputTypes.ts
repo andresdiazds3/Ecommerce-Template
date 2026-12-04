@@ -321,6 +321,23 @@ export type JsonWithAggregatesFilterBase<$PrismaModel = never> = {
   _max?: Prisma.NestedJsonFilter<$PrismaModel>
 }
 
+export type EnumShippingModeFilter<$PrismaModel = never> = {
+  equals?: $Enums.ShippingMode | Prisma.EnumShippingModeFieldRefInput<$PrismaModel>
+  in?: $Enums.ShippingMode[] | Prisma.ListEnumShippingModeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ShippingMode[] | Prisma.ListEnumShippingModeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumShippingModeFilter<$PrismaModel> | $Enums.ShippingMode
+}
+
+export type EnumShippingModeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.ShippingMode | Prisma.EnumShippingModeFieldRefInput<$PrismaModel>
+  in?: $Enums.ShippingMode[] | Prisma.ListEnumShippingModeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ShippingMode[] | Prisma.ListEnumShippingModeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumShippingModeWithAggregatesFilter<$PrismaModel> | $Enums.ShippingMode
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumShippingModeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumShippingModeFilter<$PrismaModel>
+}
+
 export type NestedStringFilter<$PrismaModel = never> = {
   equals?: string | Prisma.StringFieldRefInput<$PrismaModel>
   in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
@@ -612,6 +629,23 @@ export type NestedJsonFilterBase<$PrismaModel = never> = {
   gt?: runtime.InputJsonValue | Prisma.JsonFieldRefInput<$PrismaModel>
   gte?: runtime.InputJsonValue | Prisma.JsonFieldRefInput<$PrismaModel>
   not?: runtime.InputJsonValue | Prisma.JsonFieldRefInput<$PrismaModel> | Prisma.JsonNullValueFilter
+}
+
+export type NestedEnumShippingModeFilter<$PrismaModel = never> = {
+  equals?: $Enums.ShippingMode | Prisma.EnumShippingModeFieldRefInput<$PrismaModel>
+  in?: $Enums.ShippingMode[] | Prisma.ListEnumShippingModeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ShippingMode[] | Prisma.ListEnumShippingModeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumShippingModeFilter<$PrismaModel> | $Enums.ShippingMode
+}
+
+export type NestedEnumShippingModeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.ShippingMode | Prisma.EnumShippingModeFieldRefInput<$PrismaModel>
+  in?: $Enums.ShippingMode[] | Prisma.ListEnumShippingModeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ShippingMode[] | Prisma.ListEnumShippingModeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumShippingModeWithAggregatesFilter<$PrismaModel> | $Enums.ShippingMode
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumShippingModeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumShippingModeFilter<$PrismaModel>
 }
 
 

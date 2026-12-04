@@ -18,6 +18,10 @@ import {
   adminProductsRouter,
   publicProductsRouter,
 } from './modules/products/products.routes.js';
+import {
+  adminSettingsRouter,
+  publicSettingsRouter,
+} from './modules/settings/settings.routes.js';
 import { webhooksRouter } from './modules/webhooks/webhooks.routes.js';
 import {
   errorHandler,
@@ -56,12 +60,14 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/categories', publicCategoriesRouter);
   app.use('/api/products', publicProductsRouter);
+  app.use('/api/settings', publicSettingsRouter);
   app.use('/api/checkout', checkoutRouter);
   app.use('/api/orders', customerOrdersRouter);
   app.use('/api/webhooks', webhooksRouter);
   app.use('/api/admin/users', adminUsersRouter);
   app.use('/api/admin/categories', adminCategoriesRouter);
   app.use('/api/admin/products', adminProductsRouter);
+  app.use('/api/admin/settings', adminSettingsRouter);
 
   // Manejo de rutas inexistentes y errores centralizados
   app.use(notFoundHandler);

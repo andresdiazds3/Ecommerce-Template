@@ -8,7 +8,10 @@ export type OrderStatus =
   | 'DELIVERED'
   | 'CANCELLED';
 
-export type PaymentMethod = 'MERCADO_PAGO' | 'BANK_TRANSFER';
+export type PaymentMethod =
+  | 'MERCADO_PAGO'
+  | 'BANK_TRANSFER'
+  | 'CASH_ON_DELIVERY';
 
 export interface CustomerOrderLineItem {
   id: string;
@@ -66,4 +69,5 @@ export const ORDER_STATUS_META: Record<
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   MERCADO_PAGO: 'Mercado Pago',
   BANK_TRANSFER: 'Transferencia bancaria',
+  CASH_ON_DELIVERY: 'Pago contraentrega',
 };

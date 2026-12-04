@@ -34,6 +34,16 @@ checkoutRouter.post(
   validate({ body: createMercadoPagoCheckoutSchema }),
   ordersController.createMercadoPagoCheckout,
 );
+checkoutRouter.post(
+  '/bank-transfer',
+  validate({ body: createMercadoPagoCheckoutSchema }),
+  ordersController.createBankTransferCheckout,
+);
+checkoutRouter.post(
+  '/cash-on-delivery',
+  validate({ body: createMercadoPagoCheckoutSchema }),
+  ordersController.createCashOnDeliveryCheckout,
+);
 
 /**
  * Rutas privadas del portal `Mis Pedidos` (`/api/orders` — HU-14).

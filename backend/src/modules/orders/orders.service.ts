@@ -4,11 +4,19 @@ import type { DbClient } from '../../shared/db/prisma.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import type { IPaymentProvider } from '../../shared/providers/payments/payment.interface.js';
 import { calculateVariantEffectivePrice } from '../../shared/utils/pricing.js';
+import {
+  calculateServerShipping,
+  type ShippingRuleInput,
+} from '../../shared/utils/shipping.js';
+import type { AdminStoreSettings } from '../settings/settings.dto.js';
+import type { SettingsRepository } from '../settings/settings.repository.js';
 import type {
   CachedCheckoutResponse,
+  CachedDirectCheckoutResponse,
   CheckoutItemInputDto,
   CheckoutQuoteDto,
   CheckoutQuoteResult,
+  CreateDirectCheckoutResult,
   CreateMercadoPagoCheckoutDto,
   CreateMercadoPagoCheckoutResult,
   EvaluatedCheckoutItem,
@@ -89,6 +97,14 @@ export class OrdersService {
     Promise<CreateMercadoPagoCheckoutResult>
   >();
   private readonly idempotencyCache = new Map<string, CachedCheckoutResponse>();
+  private readonly inFlightDirectCheckouts = new Map<
+    string,
+    Promise<CreateDirectCheckoutResult>
+  >();
+  private readonly directCheckoutIdempotencyCache = new Map<
+    string,
+    CachedDirectCheckoutResponse
+  >();
   private readonly reservationTtlMs: number;
 
   constructor(
@@ -99,10 +115,45 @@ export class OrdersService {
       freeThresholdCop: env.FREE_SHIPPING_THRESHOLD_COP,
       reservationTtlMs: parseIsoDurationToMs(env.MP_ORDER_EXPIRATION),
     },
+    private readonly settingsRepo?: Pick<SettingsRepository, 'getOrCreate'>,
   ) {
     this.reservationTtlMs =
       shippingConfig.reservationTtlMs ??
       parseIsoDurationToMs(env.MP_ORDER_EXPIRATION);
+  }
+
+  /** Resuelve la configuración comercial activa en PostgreSQL (o valores base en tests aislados). */
+  private async resolveStoreSettings(
+    tx?: DbClient,
+  ): Promise<
+    Pick<
+      AdminStoreSettings,
+      | 'originCity'
+      | 'shippingMode'
+      | 'flatShippingCop'
+      | 'localCityShippingCop'
+      | 'nationalShippingCop'
+      | 'freeShippingThresholdCop'
+      | 'enableMercadoPago'
+      | 'enableBankTransfer'
+      | 'enableCashOnDelivery'
+    >
+  > {
+    if (this.settingsRepo) {
+      return this.settingsRepo.getOrCreate(tx);
+    }
+
+    return {
+      originCity: 'Medellín',
+      shippingMode: 'FLAT_NATIONAL',
+      flatShippingCop: this.shippingConfig.flatRateCop,
+      localCityShippingCop: this.shippingConfig.flatRateCop,
+      nationalShippingCop: this.shippingConfig.flatRateCop,
+      freeShippingThresholdCop: this.shippingConfig.freeThresholdCop,
+      enableMercadoPago: true,
+      enableBankTransfer: true,
+      enableCashOnDelivery: true,
+    };
   }
 
   /**
@@ -144,17 +195,51 @@ export class OrdersService {
     return crypto.createHash('sha256').update(canonical).digest('hex');
   }
 
-  private pruneIdempotencyCache(now = Date.now()): void {
-    for (const [key, entry] of this.idempotencyCache.entries()) {
+  private pruneTimedCache<T extends { expiresAt: number }>(
+    cache: Map<string, T>,
+    now = Date.now(),
+  ): void {
+    for (const [key, entry] of cache.entries()) {
       if (entry.expiresAt <= now) {
-        this.idempotencyCache.delete(key);
+        cache.delete(key);
       }
     }
 
-    while (this.idempotencyCache.size >= MAX_IDEMPOTENCY_CACHE_ENTRIES) {
-      const oldestKey = this.idempotencyCache.keys().next().value;
+    while (cache.size >= MAX_IDEMPOTENCY_CACHE_ENTRIES) {
+      const oldestKey = cache.keys().next().value;
       if (!oldestKey) break;
-      this.idempotencyCache.delete(oldestKey);
+      cache.delete(oldestKey);
+    }
+  }
+
+  /**
+   * Reserva atómicamente todas las líneas ordenadas por `variantId` dentro de `tx`
+   * para prevenir deadlocks y bloquear carreras por la última unidad (`stock = 1`).
+   */
+  private async reserveEvaluatedItemsAtomically(
+    items: EvaluatedCheckoutItem[],
+    tx: DbClient,
+  ): Promise<void> {
+    const itemsToReserve = [...items].sort((a, b) =>
+      a.variantId.localeCompare(b.variantId),
+    );
+
+    for (const item of itemsToReserve) {
+      const reserved = await this.ordersRepo.reserveVariantStock(
+        item.variantId,
+        item.quantity,
+        tx,
+      );
+      if (!reserved) {
+        throw AppError.conflict(
+          `El artículo "${item.productName} (${item.variantLabel})" acaba de ser reservado por otro comprador.`,
+          {
+            variantId: item.variantId,
+            requestedQuantity: item.quantity,
+            reason: 'RACE_INSUFFICIENT_STOCK',
+          },
+        );
+      }
     }
   }
 
@@ -224,6 +309,8 @@ export class OrdersService {
    */
   private async evaluateCheckoutItems(
     requestedItems: CheckoutItemInputDto[],
+    shippingRules: ShippingRuleInput,
+    destinationCity?: string | null,
     tx?: DbClient,
   ): Promise<CheckoutQuoteResult> {
     const variantIds = requestedItems.map((item) => item.variantId);
@@ -316,17 +403,12 @@ export class OrdersService {
     );
 
     const discountTotal = Math.max(0, subtotal - subtotalFinal);
-    const qualifiesFreeShipping =
-      this.shippingConfig.freeThresholdCop > 0 &&
-      subtotalFinal >= this.shippingConfig.freeThresholdCop;
-    const shippingCost = qualifiesFreeShipping
-      ? 0
-      : this.shippingConfig.flatRateCop;
-    const freeShippingRemaining = Math.max(
-      0,
-      this.shippingConfig.freeThresholdCop - subtotalFinal,
+    const shipping = calculateServerShipping(
+      subtotalFinal,
+      shippingRules,
+      destinationCity,
     );
-    const total = subtotalFinal + shippingCost;
+    const total = subtotalFinal + shipping.shippingCost;
 
     if (total < MIN_CHECKOUT_TOTAL_COP || total > MAX_CHECKOUT_TOTAL_COP) {
       throw AppError.badRequest(
@@ -341,9 +423,10 @@ export class OrdersService {
         subtotal,
         discountTotal,
         subtotalFinal,
-        shippingCost,
-        freeShippingThreshold: this.shippingConfig.freeThresholdCop,
-        freeShippingRemaining,
+        shippingCost: shipping.shippingCost,
+        freeShippingThreshold: shipping.freeShippingThreshold,
+        freeShippingRemaining: shipping.freeShippingRemaining,
+        appliedShippingZone: shipping.appliedZone,
         total,
       },
     };
@@ -351,11 +434,12 @@ export class OrdersService {
 
   /**
    * Cotiza el carrito en tiempo real contra PostgreSQL (`POST /api/checkout/quote`),
-   * liberando antes cualquier reserva temporal vencida para reflejar stock real al segundo.
+   * aplicando las reglas de envío vigentes en `store_settings` según la ciudad destino.
    */
   async quoteCheckout(dto: CheckoutQuoteDto): Promise<CheckoutQuoteResult> {
     await this.releaseExpiredMercadoPagoReservations();
-    return this.evaluateCheckoutItems(dto.items);
+    const settings = await this.resolveStoreSettings();
+    return this.evaluateCheckoutItems(dto.items, settings, dto.shippingCity);
   }
 
   /**
@@ -371,7 +455,7 @@ export class OrdersService {
     const cacheKey = idempotencyKey ? `${idempotencyKey}:${fingerprint}` : null;
 
     if (cacheKey) {
-      this.pruneIdempotencyCache();
+      this.pruneTimedCache(this.idempotencyCache);
       const cached = this.idempotencyCache.get(cacheKey);
       if (cached && cached.expiresAt > Date.now()) {
         return cached.result;
@@ -389,7 +473,7 @@ export class OrdersService {
     )
       .then((result) => {
         if (cacheKey) {
-          this.pruneIdempotencyCache();
+          this.pruneTimedCache(this.idempotencyCache);
           this.idempotencyCache.set(cacheKey, {
             expiresAt: Date.now() + IDEMPOTENCY_CACHE_TTL_MS,
             result,
@@ -405,6 +489,168 @@ export class OrdersService {
     return executionPromise;
   }
 
+  /**
+   * Ejecuta el checkout por **Transferencia Bancaria + WhatsApp (`HU-19` / `RF-14`)**.
+   */
+  async createBankTransferCheckout(
+    dto: CreateMercadoPagoCheckoutDto,
+    authenticatedUserId?: string,
+    idempotencyKey?: string,
+  ): Promise<CreateDirectCheckoutResult> {
+    return this.createDirectCheckout(
+      'BANK_TRANSFER',
+      dto,
+      authenticatedUserId,
+      idempotencyKey,
+    );
+  }
+
+  /**
+   * Ejecuta el checkout por **Pago Contraentrega** (habilitable desde `/admin/configuracion`).
+   */
+  async createCashOnDeliveryCheckout(
+    dto: CreateMercadoPagoCheckoutDto,
+    authenticatedUserId?: string,
+    idempotencyKey?: string,
+  ): Promise<CreateDirectCheckoutResult> {
+    return this.createDirectCheckout(
+      'CASH_ON_DELIVERY',
+      dto,
+      authenticatedUserId,
+      idempotencyKey,
+    );
+  }
+
+  private async createDirectCheckout(
+    paymentMethod: 'BANK_TRANSFER' | 'CASH_ON_DELIVERY',
+    dto: CreateMercadoPagoCheckoutDto,
+    authenticatedUserId?: string,
+    idempotencyKey?: string,
+  ): Promise<CreateDirectCheckoutResult> {
+    const fingerprint = `${paymentMethod}:${this.buildCheckoutFingerprint(dto, authenticatedUserId)}`;
+    const cacheKey = idempotencyKey ? `${idempotencyKey}:${fingerprint}` : null;
+
+    if (cacheKey) {
+      this.pruneTimedCache(this.directCheckoutIdempotencyCache);
+      const cached = this.directCheckoutIdempotencyCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        return cached.result;
+      }
+    }
+
+    const existingInFlight = this.inFlightDirectCheckouts.get(fingerprint);
+    if (existingInFlight) {
+      return existingInFlight;
+    }
+
+    const executionPromise = this.executeDirectCheckout(
+      paymentMethod,
+      dto,
+      authenticatedUserId,
+    )
+      .then((result) => {
+        if (cacheKey) {
+          this.pruneTimedCache(this.directCheckoutIdempotencyCache);
+          this.directCheckoutIdempotencyCache.set(cacheKey, {
+            expiresAt: Date.now() + IDEMPOTENCY_CACHE_TTL_MS,
+            result,
+          });
+        }
+        return result;
+      })
+      .finally(() => {
+        this.inFlightDirectCheckouts.delete(fingerprint);
+      });
+
+    this.inFlightDirectCheckouts.set(fingerprint, executionPromise);
+    return executionPromise;
+  }
+
+  private async executeDirectCheckout(
+    paymentMethod: 'BANK_TRANSFER' | 'CASH_ON_DELIVERY',
+    dto: CreateMercadoPagoCheckoutDto,
+    authenticatedUserId?: string,
+  ): Promise<CreateDirectCheckoutResult> {
+    const normalizedEmail = dto.customerEmail.trim().toLowerCase();
+
+    await this.releaseExpiredMercadoPagoReservations();
+
+    const { createdOrder, quote } = await this.ordersRepo.withTransaction(
+      async (tx) => {
+        const settings = await this.resolveStoreSettings(tx);
+
+        if (paymentMethod === 'BANK_TRANSFER' && !settings.enableBankTransfer) {
+          throw AppError.badRequest(
+            'El pago por transferencia bancaria no está habilitado en este momento.',
+          );
+        }
+        if (
+          paymentMethod === 'CASH_ON_DELIVERY' &&
+          !settings.enableCashOnDelivery
+        ) {
+          throw AppError.badRequest(
+            'El pago contraentrega no está habilitado en este momento.',
+          );
+        }
+
+        const evaluated = await this.evaluateCheckoutItems(
+          dto.items,
+          settings,
+          dto.shippingCity,
+          tx,
+        );
+        await this.reserveEvaluatedItemsAtomically(evaluated.items, tx);
+
+        const orderNumber = this.generateOrderNumber();
+        const order = await this.ordersRepo.createPendingOrder(
+          {
+            orderNumber,
+            userId: authenticatedUserId ?? null,
+            customerName: dto.customerName,
+            customerEmail: normalizedEmail,
+            whatsappPhone: dto.whatsappPhone,
+            shippingAddress: dto.shippingAddress,
+            shippingCity: dto.shippingCity,
+            shippingNotes: dto.shippingNotes,
+            paymentMethod,
+            status:
+              paymentMethod === 'BANK_TRANSFER'
+                ? 'PENDING_TRANSFER'
+                : 'PENDING',
+            subtotal: evaluated.summary.subtotal,
+            discountTotal: evaluated.summary.discountTotal,
+            shippingCost: evaluated.summary.shippingCost,
+            total: evaluated.summary.total,
+            stockDeducted: true,
+            items: evaluated.items.map((item) => ({
+              variantId: item.variantId,
+              productName: item.productName,
+              variantLabel: item.variantLabel,
+              sku: item.sku,
+              unitBasePrice: item.unitBasePrice,
+              unitFinalPrice: item.unitFinalPrice,
+              quantity: item.quantity,
+              lineTotal: item.lineTotal,
+            })),
+          },
+          tx,
+        );
+
+        return { createdOrder: order, quote: evaluated };
+      },
+    );
+
+    return {
+      orderId: createdOrder.id,
+      orderNumber: createdOrder.orderNumber,
+      status: createdOrder.status,
+      paymentMethod,
+      customerName: dto.customerName,
+      whatsappPhone: dto.whatsappPhone,
+      summary: quote.summary,
+    };
+  }
+
   private async executeMercadoPagoCheckout(
     dto: CreateMercadoPagoCheckoutDto,
     authenticatedUserId?: string,
@@ -417,6 +663,13 @@ export class OrdersService {
     // Paso 1: Transacción ACID — liberar reserva previa del mismo comprador + reservar stock atómico + crear Order
     const { createdOrder, quote, staleMpOrderIds, reservedOrderRecord } =
       await this.ordersRepo.withTransaction(async (tx) => {
+        const settings = await this.resolveStoreSettings(tx);
+        if (!settings.enableMercadoPago) {
+          throw AppError.badRequest(
+            'El pago en línea con Mercado Pago no está habilitado en este momento.',
+          );
+        }
+
         // 1A) Si el mismo comprador vuelve atrás a agregar otro producto, liberamos su reserva previa al instante (0 s)
         const openPreviousOrders =
           await this.ordersRepo.findOpenPendingMercadoPagoOrders(
@@ -433,31 +686,16 @@ export class OrdersService {
           );
         }
 
-        // 1B) Evaluar catálogo, descuentos y stock actualizado tras liberar la reserva propia previa
-        const evaluated = await this.evaluateCheckoutItems(dto.items, tx);
-
-        // 1C) Reserva atómica ordenada por variantId (evita deadlocks y bloquea a B en carrera por última unidad)
-        const itemsToReserve = [...evaluated.items].sort((a, b) =>
-          a.variantId.localeCompare(b.variantId),
+        // 1B) Evaluar catálogo, descuentos y envío según configuración vigente de la tienda
+        const evaluated = await this.evaluateCheckoutItems(
+          dto.items,
+          settings,
+          dto.shippingCity,
+          tx,
         );
 
-        for (const item of itemsToReserve) {
-          const reserved = await this.ordersRepo.reserveVariantStock(
-            item.variantId,
-            item.quantity,
-            tx,
-          );
-          if (!reserved) {
-            throw AppError.conflict(
-              `El artículo "${item.productName} (${item.variantLabel})" acaba de ser reservado por otro comprador.`,
-              {
-                variantId: item.variantId,
-                requestedQuantity: item.quantity,
-                reason: 'RACE_INSUFFICIENT_STOCK',
-              },
-            );
-          }
-        }
+        // 1C) Reserva atómica ordenada por variantId (evita deadlocks y bloquea a B en carrera por última unidad)
+        await this.reserveEvaluatedItemsAtomically(evaluated.items, tx);
 
         // 1D) Persistir la orden PENDING con stockDeducted = true
         const orderNumber = this.generateOrderNumber();

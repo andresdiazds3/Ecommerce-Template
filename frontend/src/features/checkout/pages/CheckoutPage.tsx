@@ -11,12 +11,17 @@ import axios from 'axios';
 import {
   ArrowLeft,
   ArrowRight,
+  Banknote,
+  Building2,
+  Clock,
   Lock,
   ShoppingBag,
   UserCheck,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { storeSettingsApi } from '@/features/admin/settings/api/adminSettings.api';
+import type { PublicStoreSettings } from '@/features/admin/settings/dto/adminSettings.dto';
 import { extractApiErrorMessage } from '@/features/auth/api/auth.api';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 import {
@@ -84,6 +89,7 @@ export function CheckoutPage() {
   const user = useAuthStore((state) => state.user);
   const items = useCartStore((state) => state.items);
   const syncServerItems = useCartStore((state) => state.syncServerItems);
+  const clearCart = useCartStore((state) => state.clearCart);
   const localSummary = useMemo(() => computeCartSummary(items), [items]);
 
   const [customerName, setCustomerName] = useState(user?.fullName ?? '');
@@ -91,8 +97,11 @@ export function CheckoutPage() {
   const [whatsappPhone, setWhatsappPhone] = useState(user?.phone ?? '');
   const [shippingAddress, setShippingAddress] = useState('');
   const [shippingCity, setShippingCity] = useState('');
+  const [debouncedCity, setDebouncedCity] = useState('');
   const [shippingNotes, setShippingNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('MERCADO_PAGO');
+  const [storeSettings, setStoreSettings] =
+    useState<PublicStoreSettings | null>(null);
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [quoteState, setQuoteState] = useState<{
@@ -121,6 +130,46 @@ export function CheckoutPage() {
     setWhatsappPhone((prev) => prev || (user.phone ?? ''));
   }, [user]);
 
+  // Carga la configuración comercial activa (envíos y métodos de pago habilitados por el admin)
+  useEffect(() => {
+    let active = true;
+    storeSettingsApi
+      .getPublic()
+      .then((settings) => {
+        if (!active) return;
+        setStoreSettings(settings);
+        setPaymentMethod((current) => {
+          if (current === 'MERCADO_PAGO' && settings.enableMercadoPago) {
+            return current;
+          }
+          if (current === 'BANK_TRANSFER' && settings.enableBankTransfer) {
+            return current;
+          }
+          if (current === 'CASH_ON_DELIVERY' && settings.enableCashOnDelivery) {
+            return current;
+          }
+          if (settings.enableMercadoPago) return 'MERCADO_PAGO';
+          if (settings.enableBankTransfer) return 'BANK_TRANSFER';
+          return 'CASH_ON_DELIVERY';
+        });
+      })
+      .catch(() => {
+        // Mantiene valores por defecto si no se pudo precargar settings
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Debounce ligero sobre la ciudad destino para cotizar tarifa local vs nacional sin saturar la API
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedCity(shippingCity.trim());
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [shippingCity]);
+
   const itemsPayload = useMemo(
     () =>
       items.map((item) => ({
@@ -131,20 +180,20 @@ export function CheckoutPage() {
   );
   const currentSignature = useMemo(
     () =>
-      itemsPayload.map((i) => `${i.variantId}:${i.quantity}`).join('|'),
-    [itemsPayload],
+      `${itemsPayload.map((i) => `${i.variantId}:${i.quantity}`).join('|')}@${debouncedCity.toLowerCase()}`,
+    [itemsPayload, debouncedCity],
   );
 
   const isQuoting =
     itemsPayload.length > 0 && quoteState.signature !== currentSignature;
 
-  // Cotización server-side reactiva ante cambios en las unidades del carrito
+  // Cotización server-side reactiva ante cambios en el carrito o la ciudad de entrega
   useEffect(() => {
     if (itemsPayload.length === 0) return;
 
     let active = true;
     checkoutApi
-      .quote(itemsPayload)
+      .quote(itemsPayload, debouncedCity || undefined)
       .then((quote) => {
         if (!active) return;
         setQuoteState({
@@ -166,7 +215,7 @@ export function CheckoutPage() {
     return () => {
       active = false;
     };
-  }, [itemsPayload, currentSignature, syncServerItems]);
+  }, [itemsPayload, debouncedCity, currentSignature, syncServerItems]);
 
   if (items.length === 0) {
     return (
@@ -219,17 +268,51 @@ export function CheckoutPage() {
     submittingRef.current = true;
     setIsSubmitting(true);
 
+    const requestPayload = {
+      customerName: parsed.data.customerName,
+      customerEmail: parsed.data.customerEmail,
+      whatsappPhone: parsed.data.whatsappPhone,
+      shippingAddress: parsed.data.shippingAddress,
+      shippingCity: parsed.data.shippingCity,
+      shippingNotes: parsed.data.shippingNotes || null,
+      items: itemsPayload,
+    };
+
     try {
+      if (
+        paymentMethod === 'BANK_TRANSFER' ||
+        paymentMethod === 'CASH_ON_DELIVERY'
+      ) {
+        const response =
+          paymentMethod === 'BANK_TRANSFER'
+            ? await checkoutApi.createBankTransferCheckout(
+                requestPayload,
+                idempotencyKeyRef.current,
+              )
+            : await checkoutApi.createCashOnDeliveryCheckout(
+                requestPayload,
+                idempotencyKeyRef.current,
+              );
+
+        try {
+          sessionStorage.setItem(
+            `horizon_bank_transfer_${response.orderNumber}`,
+            JSON.stringify(response),
+          );
+        } catch {
+          // sessionStorage puede estar restringido en modo privado; location.state respalda la vista
+        }
+
+        clearCart();
+        navigate(
+          `/checkout/transferencia?orderNumber=${encodeURIComponent(response.orderNumber)}`,
+          { replace: true, state: { transferOrder: response } },
+        );
+        return;
+      }
+
       const response = await checkoutApi.createMercadoPagoCheckout(
-        {
-          customerName: parsed.data.customerName,
-          customerEmail: parsed.data.customerEmail,
-          whatsappPhone: parsed.data.whatsappPhone,
-          shippingAddress: parsed.data.shippingAddress,
-          shippingCity: parsed.data.shippingCity,
-          shippingNotes: parsed.data.shippingNotes || null,
-          items: itemsPayload,
-        },
+        requestPayload,
         idempotencyKeyRef.current,
       );
 
@@ -445,35 +528,104 @@ export function CheckoutPage() {
                 width="100%"
                 isDisabled={isSubmitting}
               >
-                <RadioListItem
-                  value="MERCADO_PAGO"
-                  align="first-line"
-                  label="Mercado Pago Checkout Pro"
-                  description="Paga en línea con PSE, tarjetas débito/crédito, Nequi, Daviplata o efectivo en Efecty."
-                  endContent={<Badge label="Inmediato" variant="success" />}
-                />
-                <RadioListItem
-                  value="BANK_TRANSFER"
-                  align="first-line"
-                  isDisabled
-                  label="Transferencia Bancaria + WhatsApp"
-                  description="Reserva directa de inventario y coordinación por WhatsApp (se habilita en HU-19)."
-                  endContent={<Badge label="Próximamente" variant="neutral" />}
-                />
+                {storeSettings?.enableMercadoPago !== false ? (
+                  <RadioListItem
+                    value="MERCADO_PAGO"
+                    align="first-line"
+                    label="Mercado Pago Checkout Pro"
+                    description="Paga en línea con PSE, tarjetas débito/crédito, Nequi, Daviplata o efectivo en Efecty."
+                    endContent={<Badge label="Inmediato" variant="success" />}
+                  />
+                ) : null}
+                {storeSettings?.enableBankTransfer !== false ? (
+                  <RadioListItem
+                    value="BANK_TRANSFER"
+                    align="first-line"
+                    label="Transferencia Bancaria + WhatsApp"
+                    description="Reserva tus unidades de inmediato y nuestro equipo te escribirá a tu WhatsApp (+57) con los datos para transferir."
+                    endContent={
+                      <Badge label="Reserva inmediata" variant="neutral" />
+                    }
+                  />
+                ) : null}
+                {storeSettings?.enableCashOnDelivery ? (
+                  <RadioListItem
+                    value="CASH_ON_DELIVERY"
+                    align="first-line"
+                    label="Pago Contraentrega"
+                    description="Reserva tus unidades ahora y paga al recibir el pedido en tu dirección."
+                    endContent={<Badge label="Al recibir" variant="info" />}
+                  />
+                ) : null}
               </RadioList>
 
-              <div className="pt-2">
+              <div className="flex items-start gap-2.5 rounded-lg border border-zinc-200 bg-[#f7f7f5] p-3 text-xs leading-relaxed text-zinc-600">
+                {paymentMethod === 'BANK_TRANSFER' ? (
+                  <>
+                    <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-zinc-900" />
+                    <p>
+                      Al confirmar reservamos tus unidades en estado{' '}
+                      <strong className="font-semibold text-zinc-950">
+                        Pendiente de transferencia
+                      </strong>{' '}
+                      y nos pondremos en contacto contigo al WhatsApp que
+                      registraste para coordinar el pago y despacho.
+                    </p>
+                  </>
+                ) : paymentMethod === 'CASH_ON_DELIVERY' ? (
+                  <>
+                    <Banknote className="mt-0.5 h-4 w-4 shrink-0 text-zinc-900" />
+                    <p>
+                      Al confirmar reservamos tus unidades de inmediato para
+                      despacho. Pagarás el total al momento de recibir el pedido
+                      en tu dirección.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <Clock className="mt-0.5 h-4 w-4 shrink-0 text-zinc-900" />
+                    <p>
+                      Al continuar serás redirigido a la pasarela segura de{' '}
+                      <strong className="font-semibold text-zinc-950">
+                        Mercado Pago
+                      </strong>
+                      . El enlace de pago y la reserva de tus unidades tienen
+                      una vigencia de{' '}
+                      <strong className="font-semibold text-zinc-950">
+                        10 minutos
+                      </strong>
+                      .
+                    </p>
+                  </>
+                )}
+              </div>
+
+              <div className="pt-1">
                 <Button
                   type="submit"
                   label={
                     isSubmitting
-                      ? 'Conectando con Mercado Pago...'
-                      : 'Pagar de forma segura con Mercado Pago'
+                      ? paymentMethod === 'MERCADO_PAGO'
+                        ? 'Conectando con Mercado Pago...'
+                        : 'Reservando tu pedido...'
+                      : paymentMethod === 'BANK_TRANSFER'
+                        ? 'Confirmar pedido por transferencia'
+                        : paymentMethod === 'CASH_ON_DELIVERY'
+                          ? 'Confirmar pedido contraentrega'
+                          : 'Pagar de forma segura con Mercado Pago'
                   }
                   variant="primary"
                   size="lg"
                   width="100%"
-                  icon={<Lock className="h-4 w-4" />}
+                  icon={
+                    paymentMethod === 'BANK_TRANSFER' ? (
+                      <Building2 className="h-4 w-4" />
+                    ) : paymentMethod === 'CASH_ON_DELIVERY' ? (
+                      <Banknote className="h-4 w-4" />
+                    ) : (
+                      <Lock className="h-4 w-4" />
+                    )
+                  }
                   isLoading={isSubmitting}
                   isDisabled={Boolean(quoteState.error)}
                 />

@@ -20,3 +20,63 @@
   --color-accent: #09090b;
   --color-accent-hover: #27272a;
 }
+
+/* Animaciones de confirmación post-checkout (HU-18) con soporte prefers-reduced-motion */
+@keyframes hz-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes hz-check-draw {
+  from {
+    stroke-dashoffset: 48;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes hz-ring-expand {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+
+.hz-animate-pop-in {
+  animation: hz-pop-in 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hz-animate-check-draw {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: hz-check-draw 420ms 180ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.hz-animate-ring-expand {
+  animation: hz-ring-expand 950ms 160ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hz-animate-pop-in,
+  .hz-animate-check-draw,
+  .hz-animate-ring-expand {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}

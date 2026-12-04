@@ -26,6 +26,13 @@ enum TokenType {
 enum PaymentMethod {
   MERCADO_PAGO
   BANK_TRANSFER
+  CASH_ON_DELIVERY
+}
+
+enum ShippingMode {
+  FLAT_NATIONAL
+  LOCAL_AND_NATIONAL
+  FREE_ALL
 }
 
 enum OrderStatus {
@@ -213,4 +220,22 @@ model WebhookEvent {
 
   @@index([orderId])
   @@map("webhook_events")
+}
+
+model StoreSettings {
+  id                       String       @id @default("default")
+  storeName                String       @default("Horizon Commerce") @map("store_name")
+  originCity               String       @default("Medellín") @map("origin_city")
+  shippingMode             ShippingMode @default(FLAT_NATIONAL) @map("shipping_mode")
+  flatShippingCop          Int          @default(15000) @map("flat_shipping_cop")
+  localCityShippingCop     Int          @default(8000) @map("local_city_shipping_cop")
+  nationalShippingCop      Int          @default(15000) @map("national_shipping_cop")
+  freeShippingThresholdCop Int          @default(200000) @map("free_shipping_threshold_cop")
+  enableMercadoPago        Boolean      @default(true) @map("enable_mercado_pago")
+  enableBankTransfer       Boolean      @default(true) @map("enable_bank_transfer")
+  enableCashOnDelivery     Boolean      @default(false) @map("enable_cash_on_delivery")
+  whatsappMessageTemplate  String?      @map("whatsapp_message_template")
+  updatedAt                DateTime     @updatedAt @map("updated_at")
+
+  @@map("store_settings")
 }

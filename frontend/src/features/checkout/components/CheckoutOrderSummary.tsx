@@ -72,6 +72,15 @@ export function CheckoutOrderSummary({
     localSummary.freeShippingRemaining;
   const total = serverQuote?.summary.total ?? localSummary.total;
 
+  const freeShippingThreshold = serverQuote?.summary.freeShippingThreshold ?? 0;
+  const appliedZone = serverQuote?.summary.appliedShippingZone;
+  const shippingLabel =
+    appliedZone === 'LOCAL'
+      ? 'Envío local'
+      : appliedZone === 'NATIONAL'
+        ? 'Envío nacional'
+        : 'Envío';
+
   return (
     <Card elevation="low" padding={5} width="100%">
       <div className="space-y-4">
@@ -86,22 +95,24 @@ export function CheckoutOrderSummary({
           ) : null}
         </div>
 
-        <div className="flex items-center gap-2 rounded-lg bg-[#f5f5f3] p-3 text-xs text-zinc-700">
-          <Truck className="h-4 w-4 shrink-0 text-zinc-950" />
-          {freeShippingRemaining === 0 ? (
-            <span className="font-medium text-emerald-700">
-              ¡Envío nacional gratis incluido en tu compra!
-            </span>
-          ) : (
-            <span>
-              Te faltan{' '}
-              <span className="font-semibold text-zinc-950">
-                {formatCOP(freeShippingRemaining)}
-              </span>{' '}
-              para obtener envío gratis.
-            </span>
-          )}
-        </div>
+        {shippingCost === 0 || freeShippingThreshold > 0 ? (
+          <div className="flex items-center gap-2 rounded-lg bg-[#f5f5f3] p-3 text-xs text-zinc-700">
+            <Truck className="h-4 w-4 shrink-0 text-zinc-950" />
+            {shippingCost === 0 ? (
+              <span className="font-medium text-emerald-700">
+                ¡Envío gratis incluido en tu compra!
+              </span>
+            ) : (
+              <span>
+                Te faltan{' '}
+                <span className="font-semibold text-zinc-950">
+                  {formatCOP(freeShippingRemaining)}
+                </span>{' '}
+                para obtener envío gratis.
+              </span>
+            )}
+          </div>
+        ) : null}
 
         <Divider />
 
@@ -185,7 +196,7 @@ export function CheckoutOrderSummary({
               </div>
             ) : null}
             <div className="flex justify-between text-zinc-600">
-              <span>Envío nacional</span>
+              <span>{shippingLabel}</span>
               <span>
                 {shippingCost === 0 ? 'Gratis' : formatCOP(shippingCost)}
               </span>

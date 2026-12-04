@@ -3,6 +3,7 @@ import {
   FolderTree,
   LogOut,
   Package,
+  Settings,
   ShieldCheck,
   ShoppingCart,
   Store,
@@ -16,6 +17,7 @@ const ADMIN_NAV_ITEMS = [
   { to: '/admin/categorias', label: 'Categorías', icon: FolderTree },
   { to: '/admin/productos', label: 'Productos', icon: Package },
   { to: '/admin/pedidos', label: 'Pedidos', icon: ShoppingCart },
+  { to: '/admin/configuracion', label: 'Configuración', icon: Settings },
 ];
 
 /**

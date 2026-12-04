@@ -24,6 +24,9 @@ const envSchema = z.object({
   SHIPPING_FLAT_RATE_COP: z.coerce.number().int().min(0).default(15000),
   FREE_SHIPPING_THRESHOLD_COP: z.coerce.number().int().min(0).default(200000),
 
+  // Nombre comercial de la tienda (usado en mensajes de pedidos y WhatsApp)
+  STORE_NAME: z.string().trim().min(1).default('Horizon Commerce'),
+
   // Integraciones externas (se activan en Sprints 2 y 3)
   // BACKEND_PUBLIC_URL (HTTPS) se usa como callback_url en Mercado Pago Orders API (HU-15/HU-16)
   BACKEND_PUBLIC_URL: z.string().url().optional(),

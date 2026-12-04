@@ -91,9 +91,14 @@ export const checkoutItemsArraySchema = z
     });
   });
 
-/** DTO para cotizar totales, descuentos, envío y disponibilidad 100% en el servidor (`POST /api/checkout/quote`). */
+/** DTO para cotizar totales, descuentos, envío por ciudad y disponibilidad 100% en el servidor (`POST /api/checkout/quote`). */
 export const checkoutQuoteSchema = z.object({
   items: checkoutItemsArraySchema,
+  shippingCity: z
+    .string()
+    .transform(cleanSingleLineText)
+    .pipe(z.string().max(80))
+    .optional(),
 });
 
 /** DTO para iniciar el checkout server-side con Mercado Pago Orders API (`POST /api/checkout/mercadopago`). */
@@ -198,6 +203,7 @@ export interface CheckoutSummary {
   shippingCost: number;
   freeShippingThreshold: number;
   freeShippingRemaining: number;
+  appliedShippingZone: 'FREE_ALL' | 'FREE_THRESHOLD' | 'LOCAL' | 'NATIONAL' | 'FLAT';
   total: number;
 }
 
@@ -218,6 +224,23 @@ export interface CreateMercadoPagoCheckoutResult {
 export interface CachedCheckoutResponse {
   expiresAt: number;
   result: CreateMercadoPagoCheckoutResult;
+}
+
+export interface CreateDirectCheckoutResult {
+  orderId: string;
+  orderNumber: string;
+  status: OrderStatus;
+  paymentMethod: 'BANK_TRANSFER' | 'CASH_ON_DELIVERY';
+  customerName: string;
+  whatsappPhone: string;
+  summary: CheckoutSummary;
+}
+
+export type CreateBankTransferCheckoutResult = CreateDirectCheckoutResult;
+
+export interface CachedDirectCheckoutResponse {
+  expiresAt: number;
+  result: CreateDirectCheckoutResult;
 }
 
 export interface CreateOrderItemSnapshot {
@@ -241,6 +264,7 @@ export interface CreatePendingOrderRecord {
   shippingCity: string;
   shippingNotes: string | null;
   paymentMethod: PaymentMethod;
+  status?: 'PENDING' | 'PENDING_TRANSFER';
   subtotal: number;
   discountTotal: number;
   shippingCost: number;

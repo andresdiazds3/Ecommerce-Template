@@ -75,6 +75,7 @@ export interface ServerCheckoutSummary {
   shippingCost: number;
   freeShippingThreshold: number;
   freeShippingRemaining: number;
+  appliedShippingZone?: 'FREE_ALL' | 'FREE_THRESHOLD' | 'LOCAL' | 'NATIONAL' | 'FLAT';
   total: number;
 }
 
@@ -101,5 +102,15 @@ export interface CreateMercadoPagoCheckoutResponse {
   mpOrderId: string;
   /** URL segura de redirección a Mercado Pago Checkout Pro (`checkout_url`). */
   checkoutUrl: string;
+  summary: ServerCheckoutSummary;
+}
+
+export interface CreateBankTransferCheckoutResponse {
+  orderId: string;
+  orderNumber: string;
+  status: string;
+  paymentMethod: 'BANK_TRANSFER' | 'CASH_ON_DELIVERY';
+  customerName: string;
+  whatsappPhone: string;
   summary: ServerCheckoutSummary;
 }

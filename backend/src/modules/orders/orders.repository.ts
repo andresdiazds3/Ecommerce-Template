@@ -276,7 +276,7 @@ export class OrdersRepository {
         shippingCity: data.shippingCity,
         shippingNotes: data.shippingNotes,
         paymentMethod: data.paymentMethod,
-        status: 'PENDING',
+        status: data.status ?? 'PENDING',
         subtotal: data.subtotal,
         discountTotal: data.discountTotal,
         shippingCost: data.shippingCost,

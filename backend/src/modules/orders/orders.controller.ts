@@ -44,6 +44,50 @@ export class OrdersController {
     res.status(201).json({ success: true, data: result });
   };
 
+  /**
+   * `POST /api/checkout/bank-transfer`
+   * Crea la orden `PENDING_TRANSFER` con reserva atómica de stock y devuelve datos bancarios + WhatsApp.
+   */
+  createBankTransferCheckout = async (
+    req: Request,
+    res: Response,
+  ): Promise<void> => {
+    const dto = req.body as CreateMercadoPagoCheckoutDto;
+    const rawHeader = req.header('Idempotency-Key');
+    const idempotencyKey = idempotencyKeyHeaderSchema.parse(
+      rawHeader && rawHeader.trim().length > 0 ? rawHeader : undefined,
+    );
+
+    const result = await this.ordersService.createBankTransferCheckout(
+      dto,
+      req.user?.id,
+      idempotencyKey,
+    );
+    res.status(201).json({ success: true, data: result });
+  };
+
+  /**
+   * `POST /api/checkout/cash-on-delivery`
+   * Crea la orden en estado `PENDING` (`CASH_ON_DELIVERY`) con reserva atómica de stock.
+   */
+  createCashOnDeliveryCheckout = async (
+    req: Request,
+    res: Response,
+  ): Promise<void> => {
+    const dto = req.body as CreateMercadoPagoCheckoutDto;
+    const rawHeader = req.header('Idempotency-Key');
+    const idempotencyKey = idempotencyKeyHeaderSchema.parse(
+      rawHeader && rawHeader.trim().length > 0 ? rawHeader : undefined,
+    );
+
+    const result = await this.ordersService.createCashOnDeliveryCheckout(
+      dto,
+      req.user?.id,
+      idempotencyKey,
+    );
+    res.status(201).json({ success: true, data: result });
+  };
+
   listMyOrders = async (req: Request, res: Response): Promise<void> => {
     if (!req.user) {
       throw AppError.unauthorized('Autenticación requerida');

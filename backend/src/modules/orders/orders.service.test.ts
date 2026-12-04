@@ -257,6 +257,7 @@ describe('OrdersService — Mis Pedidos (HU-14) y Reserva Atómica Temporal (HU-
       shippingCost: 15000,
       freeShippingThreshold: 200000,
       freeShippingRemaining: 127750,
+      appliedShippingZone: 'FLAT',
       total: 87250,
     });
   });
@@ -491,5 +492,204 @@ describe('OrdersService — Mis Pedidos (HU-14) y Reserva Atómica Temporal (HU-
       { txMarker: true },
     );
     expect(ordersRepo.attachExternalCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  // ==========================================
+  // HU-19: Checkout por Transferencia Bancaria + WhatsApp (+57)
+  // ==========================================
+  it('crea orden PENDING_TRANSFER reservando stock atómicamente y guarda el WhatsApp del comprador (+57)', async () => {
+    ordersRepo.findVariantsForCheckout.mockResolvedValueOnce([
+      buildDbVariant(),
+    ]);
+    ordersRepo.createPendingOrder.mockResolvedValueOnce({
+      id: 'ord-bt-1',
+      orderNumber: 'HZ-20261203-BT000001',
+      status: 'PENDING_TRANSFER',
+      total: 87250,
+      createdAt: new Date(),
+    });
+
+    const result = await service.createBankTransferCheckout(
+      {
+        customerName: 'Carlos Ruiz',
+        customerEmail: 'carlos@ejemplo.co',
+        whatsappPhone: '573005554433',
+        shippingAddress: 'Calle 50 # 30-10',
+        shippingCity: 'Cali',
+        shippingNotes: null,
+        items: [{ variantId: VARIANT_ID_1, quantity: 1 }],
+      },
+      'user-bt-1',
+    );
+
+    expect(ordersRepo.reserveVariantStock).toHaveBeenCalledWith(
+      VARIANT_ID_1,
+      1,
+      { txMarker: true },
+    );
+    expect(ordersRepo.createPendingOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-bt-1',
+        paymentMethod: 'BANK_TRANSFER',
+        status: 'PENDING_TRANSFER',
+        whatsappPhone: '573005554433',
+        stockDeducted: true,
+        total: 87250,
+      }),
+      { txMarker: true },
+    );
+    expect(paymentProvider.createCheckoutSession).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      orderId: 'ord-bt-1',
+      orderNumber: 'HZ-20261203-BT000001',
+      status: 'PENDING_TRANSFER',
+      paymentMethod: 'BANK_TRANSFER',
+      customerName: 'Carlos Ruiz',
+      whatsappPhone: '573005554433',
+    });
+  });
+
+  it('bloquea con 409 CONFLICT en transferencia si otra compra reservó la última unidad al mismo instante', async () => {
+    ordersRepo.findVariantsForCheckout.mockResolvedValueOnce([
+      buildDbVariant({ stock: 1 }),
+    ]);
+    ordersRepo.reserveVariantStock.mockResolvedValueOnce(false);
+
+    await expect(
+      service.createBankTransferCheckout({
+        customerName: 'Comprador B',
+        customerEmail: 'b@ejemplo.co',
+        whatsappPhone: '573009998877',
+        shippingAddress: 'Carrera 15 # 80-20',
+        shippingCity: 'Bogotá',
+        shippingNotes: null,
+        items: [{ variantId: VARIANT_ID_1, quantity: 1 }],
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'CONFLICT',
+    });
+
+    expect(ordersRepo.createPendingOrder).not.toHaveBeenCalled();
+  });
+
+  it('deduplica clics concurrentes y reintentos con Idempotency-Key en transferencia bancaria', async () => {
+    ordersRepo.findVariantsForCheckout.mockResolvedValue([buildDbVariant()]);
+    ordersRepo.createPendingOrder.mockImplementation(
+      async () =>
+        new Promise((resolve) => {
+          setTimeout(() => {
+            resolve({
+              id: 'ord-bt-idem-1',
+              orderNumber: 'HZ-20261203-BTIDEM01',
+              status: 'PENDING_TRANSFER',
+              total: 87250,
+              createdAt: new Date(),
+            });
+          }, 15);
+        }),
+    );
+
+    const payload = {
+      customerName: 'Carlos Ruiz',
+      customerEmail: 'carlos@ejemplo.co',
+      whatsappPhone: '573005554433',
+      shippingAddress: 'Calle 50 # 30-10',
+      shippingCity: 'Cali',
+      shippingNotes: null,
+      items: [{ variantId: VARIANT_ID_1, quantity: 1 }],
+    };
+
+    const [first, second] = await Promise.all([
+      service.createBankTransferCheckout(payload, undefined, 'hz-bt-key-12345'),
+      service.createBankTransferCheckout(payload, undefined, 'hz-bt-key-12345'),
+    ]);
+    const third = await service.createBankTransferCheckout(
+      payload,
+      undefined,
+      'hz-bt-key-12345',
+    );
+
+    expect(first).toEqual(second);
+    expect(third).toEqual(first);
+    expect(ordersRepo.reserveVariantStock).toHaveBeenCalledTimes(1);
+    expect(ordersRepo.createPendingOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it('crea orden CASH_ON_DELIVERY con tarifa local cuando está habilitado y rechaza si el admin lo desactivó', async () => {
+    const settingsRepoMock = {
+      getOrCreate: vi.fn().mockResolvedValue({
+        originCity: 'Medellín',
+        shippingMode: 'LOCAL_AND_NATIONAL',
+        flatShippingCop: 15000,
+        localCityShippingCop: 6000,
+        nationalShippingCop: 16000,
+        freeShippingThresholdCop: 200000,
+        enableMercadoPago: true,
+        enableBankTransfer: true,
+        enableCashOnDelivery: true,
+      }),
+    };
+
+    const codService = new OrdersService(
+      ordersRepo as unknown as OrdersRepository,
+      paymentProvider as unknown as IPaymentProvider,
+      undefined,
+      settingsRepoMock,
+    );
+
+    ordersRepo.findVariantsForCheckout.mockResolvedValueOnce([
+      buildDbVariant(),
+    ]);
+    ordersRepo.createPendingOrder.mockResolvedValueOnce({
+      id: 'ord-cod-1',
+      orderNumber: 'HZ-20261203-COD00001',
+      status: 'PENDING',
+      total: 78250,
+      createdAt: new Date(),
+    });
+
+    const codOrder = await codService.createCashOnDeliveryCheckout({
+      customerName: 'Ana Pérez',
+      customerEmail: 'ana@ejemplo.co',
+      whatsappPhone: '573004445566',
+      shippingAddress: 'Calle 30 # 10-20',
+      shippingCity: 'Medellin, Antioquia',
+      shippingNotes: null,
+      items: [{ variantId: VARIANT_ID_1, quantity: 1 }],
+    });
+
+    expect(codOrder.paymentMethod).toBe('CASH_ON_DELIVERY');
+    expect(codOrder.summary.shippingCost).toBe(6000);
+    expect(codOrder.summary.appliedShippingZone).toBe('LOCAL');
+    expect(codOrder.summary.total).toBe(78250);
+
+    // Si el admin apaga Contraentrega => 400 BAD_REQUEST
+    settingsRepoMock.getOrCreate.mockResolvedValueOnce({
+      originCity: 'Medellín',
+      shippingMode: 'FLAT_NATIONAL',
+      flatShippingCop: 15000,
+      localCityShippingCop: 6000,
+      nationalShippingCop: 16000,
+      freeShippingThresholdCop: 200000,
+      enableMercadoPago: true,
+      enableBankTransfer: true,
+      enableCashOnDelivery: false,
+    });
+
+    await expect(
+      codService.createCashOnDeliveryCheckout({
+        customerName: 'Ana Pérez',
+        customerEmail: 'ana@ejemplo.co',
+        whatsappPhone: '573004445566',
+        shippingAddress: 'Calle 30 # 10-20',
+        shippingCity: 'Medellín',
+        shippingNotes: null,
+        items: [{ variantId: VARIANT_ID_1, quantity: 1 }],
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'BAD_REQUEST',
+    });
   });
 });

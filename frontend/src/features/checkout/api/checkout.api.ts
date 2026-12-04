@@ -1,6 +1,7 @@
 import type {
   CheckoutItemInput,
   CheckoutQuoteResponse,
+  CreateBankTransferCheckoutResponse,
   CreateMercadoPagoCheckoutPayload,
   CreateMercadoPagoCheckoutResponse,
 } from '@/features/checkout/dto/checkout.dto';
@@ -17,12 +18,19 @@ interface ApiSuccessEnvelope<T> {
  */
 export const checkoutApi = {
   /**
-   * Cotiza en tiempo real contra PostgreSQL precios vigentes, descuentos, envío y stock.
+   * Cotiza en tiempo real contra PostgreSQL precios vigentes, descuentos, envío por ciudad y stock.
    */
-  async quote(items: CheckoutItemInput[]): Promise<CheckoutQuoteResponse> {
+  async quote(
+    items: CheckoutItemInput[],
+    shippingCity?: string,
+  ): Promise<CheckoutQuoteResponse> {
+    const cleanCity = shippingCity?.trim();
     const { data } = await httpClient.post<
       ApiSuccessEnvelope<CheckoutQuoteResponse>
-    >('/api/checkout/quote', { items });
+    >('/api/checkout/quote', {
+      items,
+      ...(cleanCity ? { shippingCity: cleanCity } : {}),
+    });
     return data.data;
   },
 
@@ -37,6 +45,41 @@ export const checkoutApi = {
     const { data } = await httpClient.post<
       ApiSuccessEnvelope<CreateMercadoPagoCheckoutResponse>
     >('/api/checkout/mercadopago', payload, {
+      headers: {
+        'Idempotency-Key': idempotencyKey,
+      },
+    });
+    return data.data;
+  },
+
+  /**
+   * Crea la orden `PENDING_TRANSFER` reservando stock atómicamente y devuelve
+   * los datos bancarios + enlace `https://wa.me/` para enviar el comprobante (HU-19).
+   */
+  async createBankTransferCheckout(
+    payload: CreateMercadoPagoCheckoutPayload,
+    idempotencyKey: string,
+  ): Promise<CreateBankTransferCheckoutResponse> {
+    const { data } = await httpClient.post<
+      ApiSuccessEnvelope<CreateBankTransferCheckoutResponse>
+    >('/api/checkout/bank-transfer', payload, {
+      headers: {
+        'Idempotency-Key': idempotencyKey,
+      },
+    });
+    return data.data;
+  },
+
+  /**
+   * Crea la orden en Pago Contraentrega reservando stock atómicamente.
+   */
+  async createCashOnDeliveryCheckout(
+    payload: CreateMercadoPagoCheckoutPayload,
+    idempotencyKey: string,
+  ): Promise<CreateBankTransferCheckoutResponse> {
+    const { data } = await httpClient.post<
+      ApiSuccessEnvelope<CreateBankTransferCheckoutResponse>
+    >('/api/checkout/cash-on-delivery', payload, {
       headers: {
         'Idempotency-Key': idempotencyKey,
       },

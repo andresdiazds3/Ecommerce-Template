@@ -59,7 +59,8 @@ export const ModelName = {
   ProductVariant: 'ProductVariant',
   Order: 'Order',
   OrderItem: 'OrderItem',
-  WebhookEvent: 'WebhookEvent'
+  WebhookEvent: 'WebhookEvent',
+  StoreSettings: 'StoreSettings'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -225,6 +226,25 @@ export const WebhookEventScalarFieldEnum = {
 } as const
 
 export type WebhookEventScalarFieldEnum = (typeof WebhookEventScalarFieldEnum)[keyof typeof WebhookEventScalarFieldEnum]
+
+
+export const StoreSettingsScalarFieldEnum = {
+  id: 'id',
+  storeName: 'storeName',
+  originCity: 'originCity',
+  shippingMode: 'shippingMode',
+  flatShippingCop: 'flatShippingCop',
+  localCityShippingCop: 'localCityShippingCop',
+  nationalShippingCop: 'nationalShippingCop',
+  freeShippingThresholdCop: 'freeShippingThresholdCop',
+  enableMercadoPago: 'enableMercadoPago',
+  enableBankTransfer: 'enableBankTransfer',
+  enableCashOnDelivery: 'enableCashOnDelivery',
+  whatsappMessageTemplate: 'whatsappMessageTemplate',
+  updatedAt: 'updatedAt'
+} as const
+
+export type StoreSettingsScalarFieldEnum = (typeof StoreSettingsScalarFieldEnum)[keyof typeof StoreSettingsScalarFieldEnum]
 
 
 export const SortOrder = {

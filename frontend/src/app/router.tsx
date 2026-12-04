@@ -5,6 +5,7 @@ import { ProtectedRoute } from '@/app/guards/ProtectedRoute';
 import { AboutPage } from '@/features/about/pages/AboutPage';
 import { AdminCategoriesPage } from '@/features/admin/categories/pages/AdminCategoriesPage';
 import { AdminProductsPage } from '@/features/admin/products/pages/AdminProductsPage';
+import { AdminSettingsPage } from '@/features/admin/settings/pages/AdminSettingsPage';
 import { AdminUsersPage } from '@/features/admin/users/pages/AdminUsersPage';
 import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
@@ -15,8 +16,9 @@ import { CartPage } from '@/features/cart/pages/CartPage';
 import { CatalogPage } from '@/features/catalog/pages/CatalogPage';
 import { HomePage } from '@/features/catalog/pages/HomePage';
 import { ProductDetailPage } from '@/features/catalog/pages/ProductDetailPage';
+import { BankTransferConfirmationPage } from '@/features/checkout/pages/BankTransferConfirmationPage';
 import { CheckoutPage } from '@/features/checkout/pages/CheckoutPage';
-import { CheckoutResultBridgePage } from '@/features/checkout/pages/CheckoutResultBridgePage';
+import { CheckoutResultPage } from '@/features/checkout/pages/CheckoutResultPage';
 import { MyOrdersPage } from '@/features/orders/pages/MyOrdersPage';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
@@ -33,7 +35,23 @@ export const router = createBrowserRouter([
       { path: 'nosotros', element: <AboutPage /> },
       { path: 'carrito', element: <CartPage /> },
       { path: 'checkout', element: <CheckoutPage /> },
-      { path: 'checkout/resultado', element: <CheckoutResultBridgePage /> },
+      {
+        path: 'checkout/transferencia',
+        element: <BankTransferConfirmationPage />,
+      },
+      { path: 'checkout/resultado', element: <CheckoutResultPage /> },
+      {
+        path: 'checkout/exito',
+        element: <CheckoutResultPage forcedStatus="success" />,
+      },
+      {
+        path: 'checkout/pendiente',
+        element: <CheckoutResultPage forcedStatus="pending" />,
+      },
+      {
+        path: 'checkout/error',
+        element: <CheckoutResultPage forcedStatus="failure" />,
+      },
       {
         element: <ProtectedRoute requireVerifiedEmail />,
         children: [
@@ -65,6 +83,7 @@ export const router = createBrowserRouter([
               </div>
             ),
           },
+          { path: 'configuracion', element: <AdminSettingsPage /> },
         ],
       },
     ],

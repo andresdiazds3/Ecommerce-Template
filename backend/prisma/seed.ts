@@ -43,6 +43,17 @@ async function main(): Promise<void> {
 
   console.log(`[SEED] Admin verificado: ${admin.email}`);
 
+  await prisma.storeSettings.upsert({
+    where: { id: 'default' },
+    update: {},
+    create: {
+      id: 'default',
+      storeName: process.env['STORE_NAME'] ?? 'Horizon Commerce',
+      originCity: 'Medellín',
+    },
+  });
+  console.log('[SEED] Configuración inicial de tienda verificada.');
+
   const camisetas = await prisma.category.upsert({
     where: { slug: 'camisetas' },
     update: {},
