@@ -14,6 +14,7 @@ import { mapZodFieldErrors } from '@/shared/utils/zodErrors';
 
 interface ProductVariantsPanelProps {
   product: AdminProductItem;
+  trackInventory: boolean;
   busyVariantId: string | null;
   isSavingVariant: boolean;
   onSaveVariant: (
@@ -42,6 +43,7 @@ interface ProductVariantsPanelProps {
  */
 export function ProductVariantsPanel({
   product,
+  trackInventory,
   busyVariantId,
   isSavingVariant,
   onSaveVariant,
@@ -89,7 +91,13 @@ export function ProductVariantsPanel({
     setFieldErrors({});
 
     const cleanedStock = stockInput.replace(/[^\d]/g, '');
-    const numericStock = cleanedStock ? Number.parseInt(cleanedStock, 10) : Number.NaN;
+    const numericStock = trackInventory
+      ? cleanedStock
+        ? Number.parseInt(cleanedStock, 10)
+        : Number.NaN
+      : cleanedStock
+        ? Number.parseInt(cleanedStock, 10)
+        : 0;
     const cleanedPrice = priceOverrideInput.replace(/[^\d]/g, '');
     const numericPriceOverride = cleanedPrice
       ? Number.parseInt(cleanedPrice, 10)
@@ -140,10 +148,12 @@ export function ProductVariantsPanel({
             </div>
             <div className="min-w-0">
               <h2 className="truncate text-base font-semibold text-zinc-950">
-                Variantes e inventario
+                {trackInventory ? 'Variantes e inventario' : 'Variantes'}
               </h2>
               <p className="truncate text-xs text-zinc-500">
-                {product.name} · {totalActiveStock} uds. disponibles
+                {trackInventory
+                  ? `${product.name} · ${totalActiveStock} uds. disponibles`
+                  : `${product.name} · Sin control de inventario (por estado Activa/Inactiva)`}
               </p>
             </div>
           </div>
@@ -166,7 +176,9 @@ export function ProductVariantsPanel({
             {editingVariantId ? 'Editar variante' : 'Agregar nueva variante'}
           </p>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div
+            className={`grid gap-3 ${trackInventory ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
+          >
             <FormField
               label="SKU único"
               name="sku"
@@ -175,15 +187,17 @@ export function ProductVariantsPanel({
               error={fieldErrors.sku}
               placeholder="Ej. CAM-NEG-M"
             />
-            <FormField
-              label="Stock inicial"
-              name="stock"
-              inputMode="numeric"
-              value={stockInput}
-              onChange={(val) => setStockInput(val.replace(/[^\d]/g, ''))}
-              error={fieldErrors.stock}
-              placeholder="0"
-            />
+            {trackInventory ? (
+              <FormField
+                label="Stock inicial"
+                name="stock"
+                inputMode="numeric"
+                value={stockInput}
+                onChange={(val) => setStockInput(val.replace(/[^\d]/g, ''))}
+                error={fieldErrors.stock}
+                placeholder="0"
+              />
+            ) : null}
             <FormField
               label="Precio propio (COP)"
               name="priceOverride"
@@ -285,10 +299,12 @@ export function ProductVariantsPanel({
                         label={variant.isActive ? 'Activa' : 'Inactiva'}
                         variant={variant.isActive ? 'success' : 'error'}
                       />
-                      <Badge
-                        label={`${variant.stock} uds.`}
-                        variant={stockBadgeVariant}
-                      />
+                      {trackInventory ? (
+                        <Badge
+                          label={`${variant.stock} uds.`}
+                          variant={stockBadgeVariant}
+                        />
+                      ) : null}
                       {variant.priceOverride != null ? (
                         <Badge
                           label={formatCOP(variant.priceOverride)}
@@ -307,62 +323,64 @@ export function ProductVariantsPanel({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {/* Ajuste rápido de inventario */}
-                    <div className="flex items-center gap-1">
-                      <Button
-                        label="Restar 1 al stock"
-                        variant="secondary"
-                        size="sm"
-                        icon={<Minus className="h-3.5 w-3.5" />}
-                        isIconOnly
-                        isDisabled={isBusy || variant.stock <= 0}
-                        onClick={() =>
-                          onUpdateStock(
-                            product.id,
-                            variant.id,
-                            Math.max(0, variant.stock - 1),
-                          )
-                        }
-                      />
-                      <div className="w-16">
-                        <TextInput
-                          label={`Stock de ${variant.sku}`}
-                          isLabelHidden
+                    {/* Ajuste rápido de inventario (solo cuando trackInventory está activo) */}
+                    {trackInventory ? (
+                      <div className="flex items-center gap-1">
+                        <Button
+                          label="Restar 1 al stock"
+                          variant="secondary"
                           size="sm"
-                          width="100%"
-                          inputMode="numeric"
-                          value={currentInput}
-                          onChange={(val) =>
-                            setStockDrafts((prev) => ({
-                              ...prev,
-                              [variant.id]: val.replace(/[^\d]/g, ''),
-                            }))
+                          icon={<Minus className="h-3.5 w-3.5" />}
+                          isIconOnly
+                          isDisabled={isBusy || variant.stock <= 0}
+                          onClick={() =>
+                            onUpdateStock(
+                              product.id,
+                              variant.id,
+                              Math.max(0, variant.stock - 1),
+                            )
                           }
                         />
-                      </div>
-                      <Button
-                        label="Sumar 1 al stock"
-                        variant="secondary"
-                        size="sm"
-                        icon={<Plus className="h-3.5 w-3.5" />}
-                        isIconOnly
-                        isDisabled={isBusy}
-                        onClick={() =>
-                          onUpdateStock(product.id, variant.id, variant.stock + 1)
-                        }
-                      />
-                      {hasDraftChanged ? (
+                        <div className="w-16">
+                          <TextInput
+                            label={`Stock de ${variant.sku}`}
+                            isLabelHidden
+                            size="sm"
+                            width="100%"
+                            inputMode="numeric"
+                            value={currentInput}
+                            onChange={(val) =>
+                              setStockDrafts((prev) => ({
+                                ...prev,
+                                [variant.id]: val.replace(/[^\d]/g, ''),
+                              }))
+                            }
+                          />
+                        </div>
                         <Button
-                          label="Guardar stock"
-                          variant="primary"
+                          label="Sumar 1 al stock"
+                          variant="secondary"
                           size="sm"
-                          icon={<Check className="h-3.5 w-3.5" />}
+                          icon={<Plus className="h-3.5 w-3.5" />}
                           isIconOnly
-                          isLoading={isBusy}
-                          onClick={() => handleQuickStockSave(variant)}
+                          isDisabled={isBusy}
+                          onClick={() =>
+                            onUpdateStock(product.id, variant.id, variant.stock + 1)
+                          }
                         />
-                      ) : null}
-                    </div>
+                        {hasDraftChanged ? (
+                          <Button
+                            label="Guardar stock"
+                            variant="primary"
+                            size="sm"
+                            icon={<Check className="h-3.5 w-3.5" />}
+                            isIconOnly
+                            isLoading={isBusy}
+                            onClick={() => handleQuickStockSave(variant)}
+                          />
+                        ) : null}
+                      </div>
+                    ) : null}
 
                     <Button
                       label="Editar variante"

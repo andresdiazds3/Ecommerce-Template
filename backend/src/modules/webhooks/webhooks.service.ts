@@ -13,6 +13,7 @@ import type {
   VerifiedExternalPaymentState,
 } from '../../shared/providers/payments/payment.interface.js';
 import { sanitizeForLog } from '../../shared/utils/logSanitizer.js';
+import type { SettingsRepository } from '../settings/settings.repository.js';
 import type {
   IncomingMercadoPagoWebhook,
   WebhookOrderRecord,
@@ -89,11 +90,18 @@ export class WebhooksService {
     private readonly webhooksRepo: WebhooksRepository,
     private readonly paymentProvider: IPaymentProvider,
     private readonly emailProvider: IEmailProvider,
-    options: { webhookSecret?: string; now?: () => number } = {},
+    options: {
+      webhookSecret?: string;
+      now?: () => number;
+      settingsRepo?: Pick<SettingsRepository, 'getOrCreate'>;
+    } = {},
   ) {
     this.webhookSecret = options.webhookSecret ?? env.MP_WEBHOOK_SECRET;
     this.nowFn = options.now ?? (() => Date.now());
+    this.settingsRepo = options.settingsRepo;
   }
+
+  private readonly settingsRepo?: Pick<SettingsRepository, 'getOrCreate'>;
 
   /**
    * Valida la firma HMAC-SHA256 de Mercado Pago en tiempo constante y la vigencia del timestamp.
@@ -362,6 +370,32 @@ export class WebhooksService {
       // Caso principal (HU-15): el stock ya estaba reservado atómicamente para esta orden
       if (order.stockDeducted) {
         await this.webhooksRepo.markOrderPaid(order.id, paymentRef, true, tx);
+        return 'PAID';
+      }
+
+      // Modo sin control de inventario (FIX-04): confirmar PAID sin descontar stock ni marcar PAID_OUT_OF_STOCK
+      const trackInventory = this.settingsRepo
+        ? (await this.settingsRepo.getOrCreate(tx)).trackInventory
+        : true;
+
+      if (!trackInventory) {
+        const variantIds = order.items
+          .map((item) => item.variantId)
+          .filter((id): id is string => Boolean(id));
+        const hasInactiveItems =
+          typeof this.webhooksRepo.hasInactiveCatalogItems === 'function'
+            ? await this.webhooksRepo.hasInactiveCatalogItems(variantIds, tx)
+            : false;
+
+        await this.webhooksRepo.markOrderPaid(
+          order.id,
+          paymentRef,
+          false,
+          tx,
+          hasInactiveItems
+            ? 'ALERTA: Uno o más productos de este pedido fueron desactivados mientras el pago estaba en curso. Confirma disponibilidad con el comprador.'
+            : undefined,
+        );
         return 'PAID';
       }
 

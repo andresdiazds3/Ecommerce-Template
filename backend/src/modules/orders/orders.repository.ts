@@ -2,6 +2,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { prisma, type DbClient } from '../../shared/db/prisma.js';
 import type {
   AdminOrdersQueryDto,
+  CatalogDeactivationTarget,
   CreatePendingOrderRecord,
   PendingOrderWithReservation,
 } from './orders.dto.js';
@@ -177,6 +178,48 @@ export class OrdersRepository {
           },
         },
       },
+    });
+  }
+
+  /**
+   * Busca órdenes `PENDING` de Mercado Pago sin pago acreditado que incluyan una variante,
+   * producto o categoría recién desactivada por el administrador (FIX-04).
+   */
+  async findOpenPendingMercadoPagoOrdersByCatalogTarget(
+    target: CatalogDeactivationTarget,
+    tx: DbClient = prisma,
+  ): Promise<PendingOrderWithReservation[]> {
+    const itemFilter: Prisma.OrderItemWhereInput | null = target.variantId
+      ? { variantId: target.variantId }
+      : target.productId
+        ? { variant: { productId: target.productId } }
+        : target.categoryId
+          ? { variant: { product: { categoryId: target.categoryId } } }
+          : null;
+
+    if (!itemFilter) {
+      return [];
+    }
+
+    return tx.order.findMany({
+      where: {
+        status: 'PENDING',
+        paymentMethod: 'MERCADO_PAGO',
+        mpPaymentId: null,
+        items: { some: itemFilter },
+      },
+      select: {
+        id: true,
+        mpPreferenceId: true,
+        stockDeducted: true,
+        items: {
+          select: {
+            variantId: true,
+            quantity: true,
+          },
+        },
+      },
+      take: 100,
     });
   }
 

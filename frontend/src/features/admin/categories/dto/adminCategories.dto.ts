@@ -6,6 +6,7 @@ export interface AdminCategoryItem {
   slug: string;
   description: string | null;
   isActive: boolean;
+  cancelledPendingCheckouts?: number;
   createdAt: string;
   updatedAt: string;
   _count: {

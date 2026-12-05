@@ -48,6 +48,7 @@ export const updateStoreSettingsSchema = z
     enableMercadoPago: z.boolean(),
     enableBankTransfer: z.boolean(),
     enableCashOnDelivery: z.boolean(),
+    trackInventory: z.boolean().default(true),
     whatsappMessageTemplate: z.preprocess(
       (val) => {
         if (typeof val !== 'string') return null;
@@ -84,6 +85,7 @@ export interface PublicStoreSettings {
   enableMercadoPago: boolean;
   enableBankTransfer: boolean;
   enableCashOnDelivery: boolean;
+  trackInventory: boolean;
 }
 
 export interface AdminStoreSettings extends PublicStoreSettings {

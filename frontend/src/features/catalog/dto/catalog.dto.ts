@@ -53,6 +53,7 @@ export interface PublicProduct {
   hasVariantPricing: boolean;
   minEffectivePrice: number;
   hasStock: boolean;
+  trackInventory?: boolean;
 }
 
 export interface CatalogPagination {

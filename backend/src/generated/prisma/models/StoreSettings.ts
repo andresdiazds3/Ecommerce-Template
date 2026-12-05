@@ -52,6 +52,7 @@ export type StoreSettingsMinAggregateOutputType = {
   enableMercadoPago: boolean | null
   enableBankTransfer: boolean | null
   enableCashOnDelivery: boolean | null
+  trackInventory: boolean | null
   whatsappMessageTemplate: string | null
   updatedAt: Date | null
 }
@@ -68,6 +69,7 @@ export type StoreSettingsMaxAggregateOutputType = {
   enableMercadoPago: boolean | null
   enableBankTransfer: boolean | null
   enableCashOnDelivery: boolean | null
+  trackInventory: boolean | null
   whatsappMessageTemplate: string | null
   updatedAt: Date | null
 }
@@ -84,6 +86,7 @@ export type StoreSettingsCountAggregateOutputType = {
   enableMercadoPago: number
   enableBankTransfer: number
   enableCashOnDelivery: number
+  trackInventory: number
   whatsappMessageTemplate: number
   updatedAt: number
   _all: number
@@ -116,6 +119,7 @@ export type StoreSettingsMinAggregateInputType = {
   enableMercadoPago?: true
   enableBankTransfer?: true
   enableCashOnDelivery?: true
+  trackInventory?: true
   whatsappMessageTemplate?: true
   updatedAt?: true
 }
@@ -132,6 +136,7 @@ export type StoreSettingsMaxAggregateInputType = {
   enableMercadoPago?: true
   enableBankTransfer?: true
   enableCashOnDelivery?: true
+  trackInventory?: true
   whatsappMessageTemplate?: true
   updatedAt?: true
 }
@@ -148,6 +153,7 @@ export type StoreSettingsCountAggregateInputType = {
   enableMercadoPago?: true
   enableBankTransfer?: true
   enableCashOnDelivery?: true
+  trackInventory?: true
   whatsappMessageTemplate?: true
   updatedAt?: true
   _all?: true
@@ -251,6 +257,7 @@ export type StoreSettingsGroupByOutputType = {
   enableMercadoPago: boolean
   enableBankTransfer: boolean
   enableCashOnDelivery: boolean
+  trackInventory: boolean
   whatsappMessageTemplate: string | null
   updatedAt: Date
   _count: StoreSettingsCountAggregateOutputType | null
@@ -290,6 +297,7 @@ export type StoreSettingsWhereInput = {
   enableMercadoPago?: Prisma.BoolFilter<"StoreSettings"> | boolean
   enableBankTransfer?: Prisma.BoolFilter<"StoreSettings"> | boolean
   enableCashOnDelivery?: Prisma.BoolFilter<"StoreSettings"> | boolean
+  trackInventory?: Prisma.BoolFilter<"StoreSettings"> | boolean
   whatsappMessageTemplate?: Prisma.StringNullableFilter<"StoreSettings"> | string | null
   updatedAt?: Prisma.DateTimeFilter<"StoreSettings"> | Date | string
 }
@@ -306,6 +314,7 @@ export type StoreSettingsOrderByWithRelationInput = {
   enableMercadoPago?: Prisma.SortOrder
   enableBankTransfer?: Prisma.SortOrder
   enableCashOnDelivery?: Prisma.SortOrder
+  trackInventory?: Prisma.SortOrder
   whatsappMessageTemplate?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -325,6 +334,7 @@ export type StoreSettingsWhereUniqueInput = Prisma.AtLeast<{
   enableMercadoPago?: Prisma.BoolFilter<"StoreSettings"> | boolean
   enableBankTransfer?: Prisma.BoolFilter<"StoreSettings"> | boolean
   enableCashOnDelivery?: Prisma.BoolFilter<"StoreSettings"> | boolean
+  trackInventory?: Prisma.BoolFilter<"StoreSettings"> | boolean
   whatsappMessageTemplate?: Prisma.StringNullableFilter<"StoreSettings"> | string | null
   updatedAt?: Prisma.DateTimeFilter<"StoreSettings"> | Date | string
 }, "id">
@@ -341,6 +351,7 @@ export type StoreSettingsOrderByWithAggregationInput = {
   enableMercadoPago?: Prisma.SortOrder
   enableBankTransfer?: Prisma.SortOrder
   enableCashOnDelivery?: Prisma.SortOrder
+  trackInventory?: Prisma.SortOrder
   whatsappMessageTemplate?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.StoreSettingsCountOrderByAggregateInput
@@ -365,6 +376,7 @@ export type StoreSettingsScalarWhereWithAggregatesInput = {
   enableMercadoPago?: Prisma.BoolWithAggregatesFilter<"StoreSettings"> | boolean
   enableBankTransfer?: Prisma.BoolWithAggregatesFilter<"StoreSettings"> | boolean
   enableCashOnDelivery?: Prisma.BoolWithAggregatesFilter<"StoreSettings"> | boolean
+  trackInventory?: Prisma.BoolWithAggregatesFilter<"StoreSettings"> | boolean
   whatsappMessageTemplate?: Prisma.StringNullableWithAggregatesFilter<"StoreSettings"> | string | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"StoreSettings"> | Date | string
 }
@@ -381,6 +393,7 @@ export type StoreSettingsCreateInput = {
   enableMercadoPago?: boolean
   enableBankTransfer?: boolean
   enableCashOnDelivery?: boolean
+  trackInventory?: boolean
   whatsappMessageTemplate?: string | null
   updatedAt?: Date | string
 }
@@ -397,6 +410,7 @@ export type StoreSettingsUncheckedCreateInput = {
   enableMercadoPago?: boolean
   enableBankTransfer?: boolean
   enableCashOnDelivery?: boolean
+  trackInventory?: boolean
   whatsappMessageTemplate?: string | null
   updatedAt?: Date | string
 }
@@ -413,6 +427,7 @@ export type StoreSettingsUpdateInput = {
   enableMercadoPago?: Prisma.BoolFieldUpdateOperationsInput | boolean
   enableBankTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   enableCashOnDelivery?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  trackInventory?: Prisma.BoolFieldUpdateOperationsInput | boolean
   whatsappMessageTemplate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -429,6 +444,7 @@ export type StoreSettingsUncheckedUpdateInput = {
   enableMercadoPago?: Prisma.BoolFieldUpdateOperationsInput | boolean
   enableBankTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   enableCashOnDelivery?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  trackInventory?: Prisma.BoolFieldUpdateOperationsInput | boolean
   whatsappMessageTemplate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -445,6 +461,7 @@ export type StoreSettingsCreateManyInput = {
   enableMercadoPago?: boolean
   enableBankTransfer?: boolean
   enableCashOnDelivery?: boolean
+  trackInventory?: boolean
   whatsappMessageTemplate?: string | null
   updatedAt?: Date | string
 }
@@ -461,6 +478,7 @@ export type StoreSettingsUpdateManyMutationInput = {
   enableMercadoPago?: Prisma.BoolFieldUpdateOperationsInput | boolean
   enableBankTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   enableCashOnDelivery?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  trackInventory?: Prisma.BoolFieldUpdateOperationsInput | boolean
   whatsappMessageTemplate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -477,6 +495,7 @@ export type StoreSettingsUncheckedUpdateManyInput = {
   enableMercadoPago?: Prisma.BoolFieldUpdateOperationsInput | boolean
   enableBankTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   enableCashOnDelivery?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  trackInventory?: Prisma.BoolFieldUpdateOperationsInput | boolean
   whatsappMessageTemplate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -493,6 +512,7 @@ export type StoreSettingsCountOrderByAggregateInput = {
   enableMercadoPago?: Prisma.SortOrder
   enableBankTransfer?: Prisma.SortOrder
   enableCashOnDelivery?: Prisma.SortOrder
+  trackInventory?: Prisma.SortOrder
   whatsappMessageTemplate?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -516,6 +536,7 @@ export type StoreSettingsMaxOrderByAggregateInput = {
   enableMercadoPago?: Prisma.SortOrder
   enableBankTransfer?: Prisma.SortOrder
   enableCashOnDelivery?: Prisma.SortOrder
+  trackInventory?: Prisma.SortOrder
   whatsappMessageTemplate?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -532,6 +553,7 @@ export type StoreSettingsMinOrderByAggregateInput = {
   enableMercadoPago?: Prisma.SortOrder
   enableBankTransfer?: Prisma.SortOrder
   enableCashOnDelivery?: Prisma.SortOrder
+  trackInventory?: Prisma.SortOrder
   whatsappMessageTemplate?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -561,6 +583,7 @@ export type StoreSettingsSelect<ExtArgs extends runtime.Types.Extensions.Interna
   enableMercadoPago?: boolean
   enableBankTransfer?: boolean
   enableCashOnDelivery?: boolean
+  trackInventory?: boolean
   whatsappMessageTemplate?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["storeSettings"]>
@@ -577,6 +600,7 @@ export type StoreSettingsSelectCreateManyAndReturn<ExtArgs extends runtime.Types
   enableMercadoPago?: boolean
   enableBankTransfer?: boolean
   enableCashOnDelivery?: boolean
+  trackInventory?: boolean
   whatsappMessageTemplate?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["storeSettings"]>
@@ -593,6 +617,7 @@ export type StoreSettingsSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
   enableMercadoPago?: boolean
   enableBankTransfer?: boolean
   enableCashOnDelivery?: boolean
+  trackInventory?: boolean
   whatsappMessageTemplate?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["storeSettings"]>
@@ -609,11 +634,12 @@ export type StoreSettingsSelectScalar = {
   enableMercadoPago?: boolean
   enableBankTransfer?: boolean
   enableCashOnDelivery?: boolean
+  trackInventory?: boolean
   whatsappMessageTemplate?: boolean
   updatedAt?: boolean
 }
 
-export type StoreSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "storeName" | "originCity" | "shippingMode" | "flatShippingCop" | "localCityShippingCop" | "nationalShippingCop" | "freeShippingThresholdCop" | "enableMercadoPago" | "enableBankTransfer" | "enableCashOnDelivery" | "whatsappMessageTemplate" | "updatedAt", ExtArgs["result"]["storeSettings"]>
+export type StoreSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "storeName" | "originCity" | "shippingMode" | "flatShippingCop" | "localCityShippingCop" | "nationalShippingCop" | "freeShippingThresholdCop" | "enableMercadoPago" | "enableBankTransfer" | "enableCashOnDelivery" | "trackInventory" | "whatsappMessageTemplate" | "updatedAt", ExtArgs["result"]["storeSettings"]>
 
 export type $StoreSettingsPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "StoreSettings"
@@ -630,6 +656,7 @@ export type $StoreSettingsPayload<ExtArgs extends runtime.Types.Extensions.Inter
     enableMercadoPago: boolean
     enableBankTransfer: boolean
     enableCashOnDelivery: boolean
+    trackInventory: boolean
     whatsappMessageTemplate: string | null
     updatedAt: Date
   }, ExtArgs["result"]["storeSettings"]>
@@ -1066,6 +1093,7 @@ export interface StoreSettingsFieldRefs {
   readonly enableMercadoPago: Prisma.FieldRef<"StoreSettings", 'Boolean'>
   readonly enableBankTransfer: Prisma.FieldRef<"StoreSettings", 'Boolean'>
   readonly enableCashOnDelivery: Prisma.FieldRef<"StoreSettings", 'Boolean'>
+  readonly trackInventory: Prisma.FieldRef<"StoreSettings", 'Boolean'>
   readonly whatsappMessageTemplate: Prisma.FieldRef<"StoreSettings", 'String'>
   readonly updatedAt: Prisma.FieldRef<"StoreSettings", 'DateTime'>
 }

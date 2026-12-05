@@ -88,6 +88,7 @@ describe('WebhooksService — Mercado Pago HMAC-SHA256 e Idempotencia (HU-16)', 
       findOrderForWebhook: vi.fn(),
       reserveVariantStock: vi.fn().mockResolvedValue(true),
       restoreVariantStock: vi.fn().mockResolvedValue(undefined),
+      hasInactiveCatalogItems: vi.fn().mockResolvedValue(false),
       markOrderPaid: vi.fn().mockResolvedValue(undefined),
       markOrderPaidOutOfStock: vi.fn().mockResolvedValue(undefined),
       recordPaymentMismatchAlert: vi.fn().mockResolvedValue(undefined),
@@ -402,5 +403,65 @@ describe('WebhooksService — Mercado Pago HMAC-SHA256 e Idempotencia (HU-16)', 
       body: { type: 'merchant_order', data: { id: 'MO-1' } },
     });
     expect(ignored.status).toBe('ignored');
+  });
+
+  it('confirma PAID sin descontar stock ni marcar PAID_OUT_OF_STOCK cuando trackInventory=false, y registra alerta si un ítem fue desactivado (FIX-04)', async () => {
+    const untrackedSettingsRepo = {
+      getOrCreate: vi.fn().mockResolvedValue({
+        storeName: 'Horizon',
+        originCity: 'Medellín',
+        shippingMode: 'FLAT_NATIONAL',
+        flatShippingCop: 15000,
+        localCityShippingCop: 8000,
+        nationalShippingCop: 15000,
+        freeShippingThresholdCop: 200000,
+        enableMercadoPago: true,
+        enableBankTransfer: true,
+        enableCashOnDelivery: false,
+        trackInventory: false,
+        whatsappMessageTemplate: null,
+        updatedAt: new Date(),
+      }),
+    };
+
+    webhooksRepo.hasInactiveCatalogItems.mockResolvedValueOnce(true);
+
+    const untrackedService = new WebhooksService(
+      webhooksRepo as unknown as WebhooksRepository,
+      paymentProvider as unknown as IPaymentProvider,
+      emailProvider as unknown as IEmailProvider,
+      {
+        webhookSecret: WEBHOOK_SECRET,
+        now: () => FIXED_NOW_MS,
+        settingsRepo: untrackedSettingsRepo,
+      },
+    );
+
+    const requestId = 'req-untracked-1';
+    const xSignature = signWebhook(MP_ORDER_ID, requestId, FIXED_NOW_MS);
+
+    paymentProvider.getOrderStatus.mockResolvedValueOnce(buildVerifiedOrder());
+    webhooksRepo.findOrderForWebhook.mockResolvedValueOnce(
+      buildOrderRecord({ stockDeducted: false }),
+    );
+
+    const result = await untrackedService.handleMercadoPagoWebhook({
+      xSignature,
+      xRequestId: requestId,
+      queryDataId: MP_ORDER_ID,
+      body: { type: 'order', data: { id: MP_ORDER_ID } },
+    });
+
+    expect(result.orderStatus).toBe('PAID');
+    expect(webhooksRepo.reserveVariantStock).not.toHaveBeenCalled();
+    expect(webhooksRepo.markOrderPaidOutOfStock).not.toHaveBeenCalled();
+    expect(webhooksRepo.markOrderPaid).toHaveBeenCalledWith(
+      ORDER_UUID,
+      'PAY01M8YD48J8',
+      false,
+      { txMarker: true },
+      expect.stringContaining('desactivados mientras el pago estaba en curso'),
+    );
+    expect(emailProvider.sendOrderConfirmation).toHaveBeenCalledTimes(1);
   });
 });

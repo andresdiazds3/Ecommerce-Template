@@ -196,11 +196,17 @@ export function AdminCategoriesPage() {
       setCategories((prev) =>
         prev.map((item) => (item.id === updated.id ? updated : item)),
       );
+      const cancelledSuffix =
+        !updated.isActive &&
+        updated.cancelledPendingCheckouts &&
+        updated.cancelledPendingCheckouts > 0
+          ? ` Se canceló automáticamente ${updated.cancelledPendingCheckouts} pago(s) pendiente(s) en curso.`
+          : '';
       setFeedback({
         variant: 'success',
         text: updated.isActive
           ? `Categoría "${updated.name}" activada en tienda.`
-          : `Categoría "${updated.name}" ocultada de la tienda.`,
+          : `Categoría "${updated.name}" ocultada de la tienda.${cancelledSuffix}`,
       });
     } catch (error) {
       setFeedback({ variant: 'error', text: extractApiErrorMessage(error) });

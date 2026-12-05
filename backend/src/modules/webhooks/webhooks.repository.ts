@@ -130,12 +130,36 @@ export class WebhooksRepository {
     });
   }
 
+  /**
+   * Verifica si alguna de las variantes de una orden fue eliminada o desactivada
+   * (variante, producto o categoría) mientras el pago estaba en vuelo (FIX-04).
+   */
+  async hasInactiveCatalogItems(
+    variantIds: string[],
+    tx: DbClient = prisma,
+  ): Promise<boolean> {
+    if (variantIds.length === 0) return false;
+    const uniqueIds = [...new Set(variantIds)];
+    const activeCount = await tx.productVariant.count({
+      where: {
+        id: { in: uniqueIds },
+        isActive: true,
+        product: {
+          isActive: true,
+          category: { isActive: true },
+        },
+      },
+    });
+    return activeCount < uniqueIds.length;
+  }
+
   /** Confirma el pedido como `PAID`, registra `mpPaymentId` y sella `paidAt`. */
   async markOrderPaid(
     orderId: string,
     mpPaymentId: string,
     stockDeducted: boolean,
     tx: DbClient = prisma,
+    adminNote?: string,
   ): Promise<void> {
     await tx.order.update({
       where: { id: orderId },
@@ -145,6 +169,7 @@ export class WebhooksRepository {
         cancelledAt: null,
         mpPaymentId,
         stockDeducted,
+        ...(adminNote !== undefined ? { adminNote } : {}),
       },
     });
   }

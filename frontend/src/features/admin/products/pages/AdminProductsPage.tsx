@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { adminCategoriesApi } from '@/features/admin/categories/api/adminCategories.api';
 import type { AdminCategoryItem } from '@/features/admin/categories/dto/adminCategories.dto';
 import { adminProductsApi } from '@/features/admin/products/api/adminProducts.api';
+import { storeSettingsApi } from '@/features/admin/settings/api/adminSettings.api';
 import { ProductDiscountPanel } from '@/features/admin/products/components/ProductDiscountPanel';
 import { ProductFormCard } from '@/features/admin/products/components/ProductFormCard';
 import { ProductImagesPanel } from '@/features/admin/products/components/ProductImagesPanel';
@@ -56,6 +57,7 @@ type ActiveModal =
 export function AdminProductsPage() {
   const [products, setProducts] = useState<AdminProductItem[]>([]);
   const [categories, setCategories] = useState<AdminCategoryItem[]>([]);
+  const [trackInventory, setTrackInventory] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
@@ -86,11 +88,18 @@ export function AdminProductsPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([adminProductsApi.list(), adminCategoriesApi.list()])
-      .then(([productList, categoryList]) => {
+    Promise.all([
+      adminProductsApi.list(),
+      adminCategoriesApi.list(),
+      storeSettingsApi.getPublic().catch(() => null),
+    ])
+      .then(([productList, categoryList, publicSettings]) => {
         if (!active) return;
         setProducts(productList);
         setCategories(categoryList);
+        if (publicSettings) {
+          setTrackInventory(publicSettings.trackInventory);
+        }
       })
       .catch((error) => {
         if (active) setLoadError(extractApiErrorMessage(error));
@@ -250,11 +259,17 @@ export function AdminProductsPage() {
         !product.isActive,
       );
       replaceProduct(updated);
+      const cancelledSuffix =
+        !updated.isActive &&
+        updated.cancelledPendingCheckouts &&
+        updated.cancelledPendingCheckouts > 0
+          ? ` Se canceló automáticamente ${updated.cancelledPendingCheckouts} pago(s) pendiente(s) en curso.`
+          : '';
       setFeedback({
         variant: 'success',
         text: updated.isActive
           ? `Producto "${updated.name}" activado en catálogo.`
-          : `Producto "${updated.name}" ocultado del catálogo.`,
+          : `Producto "${updated.name}" ocultado del catálogo.${cancelledSuffix}`,
       });
     } catch (error) {
       setFeedback({ variant: 'error', text: extractApiErrorMessage(error) });
@@ -424,11 +439,17 @@ export function AdminProductsPage() {
         !variant.isActive,
       );
       replaceVariantInProduct(productId, updated, false);
+      const cancelledSuffix =
+        !updated.isActive &&
+        updated.cancelledPendingCheckouts &&
+        updated.cancelledPendingCheckouts > 0
+          ? ` Se canceló automáticamente ${updated.cancelledPendingCheckouts} pago(s) pendiente(s) en curso.`
+          : '';
       setFeedback({
         variant: 'success',
         text: updated.isActive
           ? `Variante ${updated.sku} activada.`
-          : `Variante ${updated.sku} desactivada.`,
+          : `Variante ${updated.sku} desactivada.${cancelledSuffix}`,
       });
     } catch (error) {
       setFeedback({ variant: 'error', text: extractApiErrorMessage(error) });
@@ -599,7 +620,11 @@ export function AdminProductsPage() {
             label={`${onSaleProductsCount} en oferta`}
             variant={onSaleProductsCount > 0 ? 'info' : 'neutral'}
           />
-          <Badge label={`${totalStockUnits} uds.`} variant="success" />
+          {trackInventory ? (
+            <Badge label={`${totalStockUnits} uds.`} variant="success" />
+          ) : (
+            <Badge label="Sin control de stock" variant="info" />
+          )}
           <Button
             label="Nuevo producto"
             variant="primary"
@@ -649,7 +674,11 @@ export function AdminProductsPage() {
               label="Estado"
               size="md"
               width="100%"
-              options={STATUS_FILTER_OPTIONS}
+              options={
+                trackInventory
+                  ? STATUS_FILTER_OPTIONS
+                  : STATUS_FILTER_OPTIONS.filter((o) => o.value !== 'outOfStock')
+              }
               value={statusFilter}
               onChange={(val) => {
                 setStatusFilter(val);
@@ -698,6 +727,7 @@ export function AdminProductsPage() {
                   <ProductListItem
                     key={product.id}
                     product={product}
+                    trackInventory={trackInventory}
                     isBusy={busyProductId === product.id}
                     isVariantsExpanded={isExpanded}
                     onToggleVariants={handleToggleVariants}
@@ -716,6 +746,7 @@ export function AdminProductsPage() {
                         <ProductVariantsPanel
                           key={`variants-${product.id}`}
                           product={product}
+                          trackInventory={trackInventory}
                           busyVariantId={busyVariantId}
                           isSavingVariant={isSavingVariant}
                           onSaveVariant={handleSaveVariant}

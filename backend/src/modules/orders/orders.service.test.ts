@@ -153,6 +153,7 @@ describe('OrdersService — Mis Pedidos (HU-14) y Reserva Atómica Temporal (HU-
       findVariantsForCheckout: vi.fn(),
       reserveVariantStock: vi.fn().mockResolvedValue(true),
       findOpenPendingMercadoPagoOrders: vi.fn().mockResolvedValue([]),
+      findOpenPendingMercadoPagoOrdersByCatalogTarget: vi.fn().mockResolvedValue([]),
       findExpiredPendingMercadoPagoOrders: vi.fn().mockResolvedValue([]),
       cancelPendingOrderAndRestoreStock: vi.fn().mockResolvedValue(true),
       createPendingOrder: vi.fn(),
@@ -746,5 +747,102 @@ describe('OrdersService — Mis Pedidos (HU-14) y Reserva Atómica Temporal (HU-
       statusCode: 404,
       code: 'NOT_FOUND',
     });
+  });
+
+  // ==========================================
+  // FIX-04: Modo sin control de inventario + cancelación segura al desactivar
+  // ==========================================
+  it('permite cotizar y confirmar checkout MP/Transferencia con stock=0 sin descontar inventario cuando trackInventory=false (FIX-04)', async () => {
+    const settingsRepoMock = {
+      getOrCreate: vi.fn().mockResolvedValue({
+        storeName: 'Horizon',
+        originCity: 'Medellín',
+        shippingMode: 'FLAT_NATIONAL',
+        flatShippingCop: 15000,
+        localCityShippingCop: 8000,
+        nationalShippingCop: 15000,
+        freeShippingThresholdCop: 200000,
+        enableMercadoPago: true,
+        enableBankTransfer: true,
+        enableCashOnDelivery: true,
+        trackInventory: false,
+        whatsappMessageTemplate: null,
+        updatedAt: new Date(),
+      }),
+    };
+
+    const untrackedService = new OrdersService(
+      ordersRepo as unknown as OrdersRepository,
+      paymentProvider as unknown as IPaymentProvider,
+      undefined,
+      settingsRepoMock,
+    );
+
+    const zeroStockVariant = buildDbVariant({ stock: 0 });
+    ordersRepo.findVariantsForCheckout.mockResolvedValue([zeroStockVariant]);
+
+    const quote = await untrackedService.quoteCheckout({
+      shippingCity: 'Bogotá',
+      items: [{ variantId: VARIANT_ID_1, quantity: 3 }],
+    });
+
+    expect(quote.trackInventory).toBe(false);
+    expect(quote.items[0]?.availableStock).toBe(99);
+    expect(quote.summary.itemCount).toBe(3);
+
+    ordersRepo.createPendingOrder.mockResolvedValueOnce({
+      id: 'ord-untracked-1',
+      orderNumber: 'HZ-20261205-UNTR0001',
+      status: 'PENDING_TRANSFER',
+      total: quote.summary.total,
+      createdAt: new Date(),
+    });
+
+    await untrackedService.createBankTransferCheckout({
+      customerName: 'Laura Gómez',
+      customerEmail: 'laura@ejemplo.co',
+      whatsappPhone: '573001234567',
+      shippingAddress: 'Calle 10 # 20-30',
+      shippingCity: 'Bogotá',
+      shippingNotes: null,
+      items: [{ variantId: VARIANT_ID_1, quantity: 3 }],
+    });
+
+    expect(ordersRepo.reserveVariantStock).not.toHaveBeenCalled();
+    expect(ordersRepo.createPendingOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        stockDeducted: false,
+        status: 'PENDING_TRANSFER',
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('cancela atómicamente checkouts PENDING de Mercado Pago y anula sus links al desactivar un producto/variante (FIX-04)', async () => {
+    const openOrder = {
+      id: 'ord-pending-99',
+      mpPreferenceId: 'ORD_MP_OPEN_99',
+      stockDeducted: true,
+      items: [{ variantId: VARIANT_ID_1, quantity: 2 }],
+    };
+    ordersRepo.findOpenPendingMercadoPagoOrdersByCatalogTarget.mockResolvedValueOnce([
+      openOrder,
+    ]);
+    ordersRepo.cancelPendingOrderAndRestoreStock.mockResolvedValueOnce(true);
+
+    const cancelled = await service.cancelPendingCheckoutsForCatalogTarget(
+      { productId: 'prod-1' },
+      'Producto desactivado por el admin',
+    );
+
+    expect(cancelled).toBe(1);
+    expect(ordersRepo.cancelPendingOrderAndRestoreStock).toHaveBeenCalledWith(
+      openOrder,
+      'Producto desactivado por el admin',
+      expect.anything(),
+    );
+    expect(paymentProvider.cancelCheckoutSession).toHaveBeenCalledWith(
+      'ORD_MP_OPEN_99',
+    );
   });
 });

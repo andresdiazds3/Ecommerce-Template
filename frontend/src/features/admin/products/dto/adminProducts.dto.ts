@@ -10,6 +10,7 @@ export interface AdminProductVariant {
   priceOverride: number | null;
   stock: number;
   isActive: boolean;
+  cancelledPendingCheckouts?: number;
   createdAt: string;
   updatedAt: string;
   _count: {
@@ -51,6 +52,7 @@ export interface AdminProductItem {
   isOnSale: boolean;
   pricing: ProductPricing;
   isActive: boolean;
+  cancelledPendingCheckouts?: number;
   createdAt: string;
   updatedAt: string;
   category: {

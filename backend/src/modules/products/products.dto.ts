@@ -38,7 +38,7 @@ export const variantPayloadSchema = z
     size: optionalShortText(50, 'La talla'),
     label: optionalShortText(120, 'La etiqueta'),
     priceOverride: priceCopSchema.nullable().optional(),
-    stock: stockSchema,
+    stock: stockSchema.default(0),
   })
   .refine(
     (data) => Boolean(data.label?.trim() || data.color?.trim() || data.size?.trim()),

@@ -36,6 +36,7 @@ export class SettingsRepository {
         enableMercadoPago: true,
         enableBankTransfer: true,
         enableCashOnDelivery: false,
+        trackInventory: true,
       },
     });
   }

@@ -47,6 +47,7 @@ export function AdminSettingsPage() {
   const [enableMercadoPago, setEnableMercadoPago] = useState(true);
   const [enableBankTransfer, setEnableBankTransfer] = useState(true);
   const [enableCashOnDelivery, setEnableCashOnDelivery] = useState(false);
+  const [trackInventory, setTrackInventory] = useState(true);
   const [whatsappMessageTemplate, setWhatsappMessageTemplate] = useState('');
 
   useEffect(() => {
@@ -65,6 +66,7 @@ export function AdminSettingsPage() {
         setEnableMercadoPago(settings.enableMercadoPago);
         setEnableBankTransfer(settings.enableBankTransfer);
         setEnableCashOnDelivery(settings.enableCashOnDelivery);
+        setTrackInventory(settings.trackInventory);
         setWhatsappMessageTemplate(settings.whatsappMessageTemplate ?? '');
         setLoadError(null);
       })
@@ -98,6 +100,7 @@ export function AdminSettingsPage() {
       enableMercadoPago,
       enableBankTransfer,
       enableCashOnDelivery,
+      trackInventory,
       whatsappMessageTemplate,
     });
 
@@ -123,6 +126,7 @@ export function AdminSettingsPage() {
       setEnableMercadoPago(updated.enableMercadoPago);
       setEnableBankTransfer(updated.enableBankTransfer);
       setEnableCashOnDelivery(updated.enableCashOnDelivery);
+      setTrackInventory(updated.trackInventory);
       setWhatsappMessageTemplate(updated.whatsappMessageTemplate ?? '');
       setSaveSuccess(
         'Configuración guardada. Los cambios ya aplican en tiempo real en el checkout.',
@@ -325,12 +329,49 @@ export function AdminSettingsPage() {
           </div>
         </Card>
 
-        {/* 3. Métodos de pago habilitados */}
+        {/* 3. Control de inventario (FIX-04) */}
+        <Card elevation="low" padding={5} width="100%">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold text-zinc-950">
+                  3. Control de inventario
+                </h2>
+                <p className="text-xs text-zinc-500">
+                  Decide si tu tienda controla existencias por variante o vende
+                  únicamente según el estado Activo/Inactivo del catálogo.
+                </p>
+              </div>
+              <Badge
+                label={trackInventory ? 'Con inventario' : 'Sin inventario'}
+                variant={trackInventory ? 'info' : 'neutral'}
+              />
+            </div>
+            <Divider />
+
+            <Switch
+              label="Controlar inventario por unidades (stock)"
+              description={
+                trackInventory
+                  ? 'Activado: cada compra valida y descuenta stock atómicamente; al llegar a 0 el producto se muestra como Agotado.'
+                  : 'Desactivado: tus clientes pueden comprar cualquier producto o variante Activo sin límite de unidades. Al desactivar un producto, los pagos pendientes en curso se cancelan automáticamente.'
+              }
+              value={trackInventory}
+              onChange={setTrackInventory}
+              labelPosition="start"
+              labelSpacing="spread"
+              width="100%"
+              isDisabled={isSaving}
+            />
+          </div>
+        </Card>
+
+        {/* 4. Métodos de pago habilitados */}
         <Card elevation="low" padding={5} width="100%">
           <div className="space-y-4">
             <div>
               <h2 className="text-base font-semibold text-zinc-950">
-                3. Métodos de pago habilitados
+                4. Métodos de pago habilitados
               </h2>
               <p className="text-xs text-zinc-500">
                 Activa o desactiva los métodos disponibles en el checkout. Al
@@ -376,12 +417,12 @@ export function AdminSettingsPage() {
           </div>
         </Card>
 
-        {/* 4. Plantilla opcional de WhatsApp (usada en HU-21) */}
+        {/* 5. Plantilla opcional de WhatsApp (usada en HU-21) */}
         <Card elevation="low" padding={5} width="100%">
           <div className="space-y-4">
             <div>
               <h2 className="text-base font-semibold text-zinc-950">
-                4. Mensaje predeterminado de WhatsApp (opcional)
+                5. Mensaje predeterminado de WhatsApp (opcional)
               </h2>
               <p className="text-xs text-zinc-500">
                 Personaliza el mensaje que se abrirá al pulsar{' '}

@@ -72,6 +72,19 @@ function resolveCheckoutErrorMessage(error: unknown): string {
   return extractApiErrorMessage(error);
 }
 
+/** Extrae el `variantId` cuando el servidor rechaza un artículo desactivado (`ITEM_INACTIVE`). */
+function extractInactiveVariantId(error: unknown): string | null {
+  if (!axios.isAxiosError(error)) return null;
+  const payload = error.response?.data as
+    | { error?: { details?: { reason?: string; variantId?: string } } }
+    | undefined;
+  const details = payload?.error?.details;
+  if (details?.reason === 'ITEM_INACTIVE' && typeof details.variantId === 'string') {
+    return details.variantId;
+  }
+  return null;
+}
+
 /**
  * Página principal de Checkout Server-Side + Mercado Pago Checkout Pro (`HU-15` / `RF-10` / `RF-11`).
  *
@@ -88,6 +101,7 @@ export function CheckoutPage() {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const items = useCartStore((state) => state.items);
+  const removeItem = useCartStore((state) => state.removeItem);
   const syncServerItems = useCartStore((state) => state.syncServerItems);
   const clearCart = useCartStore((state) => state.clearCart);
   const localSummary = useMemo(() => computeCartSummary(items), [items]);
@@ -108,10 +122,12 @@ export function CheckoutPage() {
     signature: string;
     data: CheckoutQuoteResponse | null;
     error: string | null;
+    inactiveVariantId: string | null;
   }>({
     signature: '',
     data: null,
     error: null,
+    inactiveVariantId: null,
   });
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -200,6 +216,7 @@ export function CheckoutPage() {
           signature: currentSignature,
           data: quote,
           error: null,
+          inactiveVariantId: null,
         });
         syncServerItems(quote.items);
       })
@@ -209,6 +226,7 @@ export function CheckoutPage() {
           signature: currentSignature,
           data: null,
           error: extractApiErrorMessage(error),
+          inactiveVariantId: extractInactiveVariantId(error),
         });
       });
 
@@ -353,7 +371,25 @@ export function CheckoutPage() {
       </div>
 
       {quoteState.error ? (
-        <AlertBanner variant="error" message={quoteState.error} />
+        <div className="space-y-2.5">
+          <AlertBanner variant="error" message={quoteState.error} />
+          {quoteState.inactiveVariantId ? (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                label="Retirar artículo no disponible del carrito"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  if (quoteState.inactiveVariantId) {
+                    removeItem(quoteState.inactiveVariantId);
+                    setSubmitError(null);
+                  }
+                }}
+              />
+            </div>
+          ) : null}
+        </div>
       ) : null}
 
       {submitError ? (

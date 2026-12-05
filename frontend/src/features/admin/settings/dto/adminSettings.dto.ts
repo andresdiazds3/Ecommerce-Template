@@ -13,6 +13,7 @@ export interface PublicStoreSettings {
   enableMercadoPago: boolean;
   enableBankTransfer: boolean;
   enableCashOnDelivery: boolean;
+  trackInventory: boolean;
 }
 
 export interface AdminStoreSettings extends PublicStoreSettings {
@@ -56,6 +57,7 @@ export const adminSettingsFormSchema = z
     enableMercadoPago: z.boolean(),
     enableBankTransfer: z.boolean(),
     enableCashOnDelivery: z.boolean(),
+    trackInventory: z.boolean(),
     whatsappMessageTemplate: z.string().max(500, 'Máximo 500 caracteres'),
   })
   .refine(

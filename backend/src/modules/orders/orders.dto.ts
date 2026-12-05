@@ -236,6 +236,23 @@ export interface CheckoutSummary {
 export interface CheckoutQuoteResult {
   items: EvaluatedCheckoutItem[];
   summary: CheckoutSummary;
+  trackInventory: boolean;
+}
+
+/** Tope máximo por línea cuando la tienda opera sin control de inventario (`trackInventory = false`). */
+export const UNTRACKED_STOCK_CAP = 99;
+
+export interface CatalogDeactivationTarget {
+  variantId?: string;
+  productId?: string;
+  categoryId?: string;
+}
+
+export interface PendingCheckoutCanceller {
+  cancelPendingCheckoutsForCatalogTarget(
+    target: CatalogDeactivationTarget,
+    reason: string,
+  ): Promise<number>;
 }
 
 export interface CreateMercadoPagoCheckoutResult {

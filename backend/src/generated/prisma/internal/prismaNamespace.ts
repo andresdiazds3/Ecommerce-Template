@@ -1366,6 +1366,7 @@ export const StoreSettingsScalarFieldEnum = {
   enableMercadoPago: 'enableMercadoPago',
   enableBankTransfer: 'enableBankTransfer',
   enableCashOnDelivery: 'enableCashOnDelivery',
+  trackInventory: 'trackInventory',
   whatsappMessageTemplate: 'whatsappMessageTemplate',
   updatedAt: 'updatedAt'
 } as const

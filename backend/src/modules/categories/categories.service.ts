@@ -1,5 +1,6 @@
 import { AppError } from '../../shared/errors/AppError.js';
 import { slugify } from '../../shared/utils/slug.js';
+import type { PendingCheckoutCanceller } from '../orders/orders.dto.js';
 import type {
   CreateCategoryDto,
   UpdateCategoryDto,
@@ -7,7 +8,10 @@ import type {
 import type { CategoriesRepository } from './categories.repository.js';
 
 export class CategoriesService {
-  constructor(private readonly categoriesRepo: CategoriesRepository) {}
+  constructor(
+    private readonly categoriesRepo: CategoriesRepository,
+    private readonly pendingCheckoutCanceller?: PendingCheckoutCanceller,
+  ) {}
 
   async listPublic() {
     return this.categoriesRepo.findPublicActive();
@@ -67,10 +71,22 @@ export class CategoriesService {
     }
 
     if (existing.isActive === isActive) {
-      return existing;
+      return { ...existing, cancelledPendingCheckouts: 0 };
     }
 
-    return this.categoriesRepo.updateStatus(id, isActive);
+    const updated = await this.categoriesRepo.updateStatus(id, isActive);
+    const cancelledPendingCheckouts =
+      !isActive && this.pendingCheckoutCanceller
+        ? await this.pendingCheckoutCanceller.cancelPendingCheckoutsForCatalogTarget(
+            { categoryId: id },
+            `Cancelada automáticamente porque la categoría "${existing.name}" fue desactivada por el administrador.`,
+          )
+        : 0;
+
+    return {
+      ...updated,
+      cancelledPendingCheckouts,
+    };
   }
 
   /**

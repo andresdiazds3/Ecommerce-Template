@@ -35,6 +35,7 @@ describe('SettingsService & DTO — Configuración comercial de tienda', () => {
         enableMercadoPago: true,
         enableBankTransfer: true,
         enableCashOnDelivery: true,
+        trackInventory: false,
         whatsappMessageTemplate: 'Plantilla privada admin',
         updatedAt: new Date(),
       }),
@@ -45,6 +46,7 @@ describe('SettingsService & DTO — Configuración comercial de tienda', () => {
     const pub = await service.getPublicSettings();
 
     expect(pub.enableCashOnDelivery).toBe(true);
+    expect(pub.trackInventory).toBe(false);
     expect(pub.localCityShippingCop).toBe(7000);
     expect(
       Object.prototype.hasOwnProperty.call(pub, 'whatsappMessageTemplate'),

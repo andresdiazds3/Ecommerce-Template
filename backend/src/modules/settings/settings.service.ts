@@ -22,6 +22,7 @@ export class SettingsService {
       enableMercadoPago: settings.enableMercadoPago,
       enableBankTransfer: settings.enableBankTransfer,
       enableCashOnDelivery: settings.enableCashOnDelivery,
+      trackInventory: settings.trackInventory,
     };
   }
 

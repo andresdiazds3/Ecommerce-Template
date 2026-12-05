@@ -131,8 +131,9 @@ export function ProductDetailPage() {
     null;
 
   const activePricing = selectedVariant?.pricing ?? product.pricing;
-  const availableStock = selectedVariant?.stock ?? 0;
-  const isOutOfStock = !selectedVariant || availableStock <= 0;
+  const trackInventory = product.trackInventory ?? true;
+  const availableStock = trackInventory ? (selectedVariant?.stock ?? 0) : 99;
+  const isOutOfStock = !selectedVariant || (trackInventory && availableStock <= 0);
   const safeQuantity = Math.min(Math.max(1, quantity), Math.max(1, availableStock));
 
   function handleSelectVariant(variant: PublicProductVariant) {
@@ -167,7 +168,7 @@ export function ProductDetailPage() {
         imageUrl: primaryImage?.url ?? null,
         unitBasePrice: activePricing.basePrice,
         unitFinalPrice: activePricing.effectivePrice,
-        maxStock: selectedVariant.stock,
+        maxStock: availableStock,
       },
       safeQuantity,
     );
@@ -256,6 +257,7 @@ export function ProductDetailPage() {
           <VariantSelector
             variants={product.variants}
             selectedVariantId={selectedVariant?.id ?? null}
+            trackInventory={trackInventory}
             onSelectVariant={handleSelectVariant}
           />
 
@@ -265,7 +267,7 @@ export function ProductDetailPage() {
               className={`h-2 w-2 rounded-full ${
                 isOutOfStock
                   ? 'bg-red-500'
-                  : availableStock <= 5
+                  : trackInventory && availableStock <= 5
                     ? 'bg-amber-500'
                     : 'bg-emerald-500'
               }`}
@@ -274,16 +276,18 @@ export function ProductDetailPage() {
               className={
                 isOutOfStock
                   ? 'font-medium text-red-600'
-                  : availableStock <= 5
+                  : trackInventory && availableStock <= 5
                     ? 'font-medium text-amber-700'
                     : 'text-zinc-600'
               }
             >
               {isOutOfStock
                 ? 'Agotado temporalmente'
-                : availableStock <= 5
-                  ? `¡Últimas ${availableStock} unidad${availableStock === 1 ? '' : 'es'} disponibles!`
-                  : `Disponible en stock (${availableStock} uds.)`}
+                : !trackInventory
+                  ? 'Disponible'
+                  : availableStock <= 5
+                    ? `¡Últimas ${availableStock} unidad${availableStock === 1 ? '' : 'es'} disponibles!`
+                    : `Disponible en stock (${availableStock} uds.)`}
             </span>
           </div>
 

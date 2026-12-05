@@ -11,21 +11,23 @@ import {
 import { buildAdminWhatsAppUrl } from '../../shared/utils/whatsapp.js';
 import type { AdminStoreSettings } from '../settings/settings.dto.js';
 import type { SettingsRepository } from '../settings/settings.repository.js';
-import type {
-  AdminOrdersQueryDto,
-  AdminOrdersSummaryCounts,
-  CachedCheckoutResponse,
-  CachedDirectCheckoutResponse,
-  CheckoutItemInputDto,
-  CheckoutQuoteDto,
-  CheckoutQuoteResult,
-  CreateDirectCheckoutResult,
-  CreateMercadoPagoCheckoutDto,
-  CreateMercadoPagoCheckoutResult,
-  EvaluatedCheckoutItem,
-  MyOrdersQueryDto,
-  PendingOrderWithReservation,
-  ShippingPricingConfig,
+import {
+  UNTRACKED_STOCK_CAP,
+  type AdminOrdersQueryDto,
+  type AdminOrdersSummaryCounts,
+  type CachedCheckoutResponse,
+  type CachedDirectCheckoutResponse,
+  type CatalogDeactivationTarget,
+  type CheckoutItemInputDto,
+  type CheckoutQuoteDto,
+  type CheckoutQuoteResult,
+  type CreateDirectCheckoutResult,
+  type CreateMercadoPagoCheckoutDto,
+  type CreateMercadoPagoCheckoutResult,
+  type EvaluatedCheckoutItem,
+  type MyOrdersQueryDto,
+  type PendingOrderWithReservation,
+  type ShippingPricingConfig,
 } from './orders.dto.js';
 import type { OrdersRepository } from './orders.repository.js';
 
@@ -141,6 +143,7 @@ export class OrdersService {
       | 'enableMercadoPago'
       | 'enableBankTransfer'
       | 'enableCashOnDelivery'
+      | 'trackInventory'
       | 'whatsappMessageTemplate'
     >
   > {
@@ -159,6 +162,7 @@ export class OrdersService {
       enableMercadoPago: true,
       enableBankTransfer: true,
       enableCashOnDelivery: true,
+      trackInventory: true,
       whatsappMessageTemplate: null,
     };
   }
@@ -312,12 +316,63 @@ export class OrdersService {
   }
 
   /**
+   * Cancela atómicamente las sesiones de pago `PENDING` de Mercado Pago que contengan
+   * un producto, variante o categoría recién desactivada por el administrador (FIX-04),
+   * restaurando stock solo si fue descontado y anulando los links abiertos en Mercado Pago.
+   */
+  async cancelPendingCheckoutsForCatalogTarget(
+    target: CatalogDeactivationTarget,
+    reason: string,
+  ): Promise<number> {
+    const { cancelledCount, mpOrderIds } = await this.ordersRepo.withTransaction(
+      async (tx) => {
+        const pendingOrders =
+          await this.ordersRepo.findOpenPendingMercadoPagoOrdersByCatalogTarget(
+            target,
+            tx,
+          );
+
+        let count = 0;
+        const externalIds: string[] = [];
+
+        for (const order of pendingOrders) {
+          const cancelled =
+            await this.ordersRepo.cancelPendingOrderAndRestoreStock(
+              order,
+              reason,
+              tx,
+            );
+          if (cancelled) {
+            count += 1;
+            if (order.mpPreferenceId) {
+              externalIds.push(order.mpPreferenceId);
+            }
+          }
+        }
+
+        return { cancelledCount: count, mpOrderIds: externalIds };
+      },
+    );
+
+    if (mpOrderIds.length > 0) {
+      await Promise.allSettled(
+        mpOrderIds.map((mpOrderId) =>
+          this.paymentProvider.cancelCheckoutSession(mpOrderId),
+        ),
+      );
+    }
+
+    return cancelledCount;
+  }
+
+  /**
    * Evalúa los ítems solicitados contra PostgreSQL y construye el resumen financiero en COP enteros.
    */
   private async evaluateCheckoutItems(
     requestedItems: CheckoutItemInputDto[],
     shippingRules: ShippingRuleInput,
     destinationCity?: string | null,
+    trackInventory = true,
     tx?: DbClient,
   ): Promise<CheckoutQuoteResult> {
     const variantIds = requestedItems.map((item) => item.variantId);
@@ -355,7 +410,7 @@ export class OrdersService {
           );
         }
 
-        if (variant.stock < reqItem.quantity) {
+        if (trackInventory && variant.stock < reqItem.quantity) {
           throw AppError.conflict(
             variant.stock === 0
               ? `El artículo "${variant.product.name} (${variant.label})" está agotado o reservado en otro pago en curso.`
@@ -401,7 +456,7 @@ export class OrdersService {
           unitFinalPrice: pricing.effectivePrice,
           discountPercent: pricing.discountPercent,
           hasActiveDiscount: pricing.hasActiveDiscount,
-          availableStock: variant.stock,
+          availableStock: trackInventory ? variant.stock : UNTRACKED_STOCK_CAP,
           quantity: reqItem.quantity,
           lineBaseTotal,
           lineTotal,
@@ -436,6 +491,7 @@ export class OrdersService {
         appliedShippingZone: shipping.appliedZone,
         total,
       },
+      trackInventory,
     };
   }
 
@@ -446,7 +502,12 @@ export class OrdersService {
   async quoteCheckout(dto: CheckoutQuoteDto): Promise<CheckoutQuoteResult> {
     await this.releaseExpiredMercadoPagoReservations();
     const settings = await this.resolveStoreSettings();
-    return this.evaluateCheckoutItems(dto.items, settings, dto.shippingCity);
+    return this.evaluateCheckoutItems(
+      dto.items,
+      settings,
+      dto.shippingCity,
+      settings.trackInventory,
+    );
   }
 
   /**
@@ -604,9 +665,12 @@ export class OrdersService {
           dto.items,
           settings,
           dto.shippingCity,
+          settings.trackInventory,
           tx,
         );
-        await this.reserveEvaluatedItemsAtomically(evaluated.items, tx);
+        if (settings.trackInventory) {
+          await this.reserveEvaluatedItemsAtomically(evaluated.items, tx);
+        }
 
         const orderNumber = this.generateOrderNumber();
         const order = await this.ordersRepo.createPendingOrder(
@@ -628,7 +692,7 @@ export class OrdersService {
             discountTotal: evaluated.summary.discountTotal,
             shippingCost: evaluated.summary.shippingCost,
             total: evaluated.summary.total,
-            stockDeducted: true,
+            stockDeducted: settings.trackInventory,
             items: evaluated.items.map((item) => ({
               variantId: item.variantId,
               productName: item.productName,
@@ -698,13 +762,16 @@ export class OrdersService {
           dto.items,
           settings,
           dto.shippingCity,
+          settings.trackInventory,
           tx,
         );
 
-        // 1C) Reserva atómica ordenada por variantId (evita deadlocks y bloquea a B en carrera por última unidad)
-        await this.reserveEvaluatedItemsAtomically(evaluated.items, tx);
+        // 1C) Reserva atómica ordenada por variantId (solo cuando el comercio controla inventario)
+        if (settings.trackInventory) {
+          await this.reserveEvaluatedItemsAtomically(evaluated.items, tx);
+        }
 
-        // 1D) Persistir la orden PENDING con stockDeducted = true
+        // 1D) Persistir la orden PENDING con `stockDeducted` acorde al modo de inventario
         const orderNumber = this.generateOrderNumber();
         const order = await this.ordersRepo.createPendingOrder(
           {
@@ -721,7 +788,7 @@ export class OrdersService {
             discountTotal: evaluated.summary.discountTotal,
             shippingCost: evaluated.summary.shippingCost,
             total: evaluated.summary.total,
-            stockDeducted: true,
+            stockDeducted: settings.trackInventory,
             items: evaluated.items.map((item) => ({
               variantId: item.variantId,
               productName: item.productName,
@@ -743,7 +810,7 @@ export class OrdersService {
         const reservationSnapshot: PendingOrderWithReservation = {
           id: order.id,
           mpPreferenceId: null,
-          stockDeducted: true,
+          stockDeducted: settings.trackInventory,
           items: evaluated.items.map((item) => ({
             variantId: item.variantId,
             quantity: item.quantity,

@@ -82,6 +82,7 @@ export interface ServerCheckoutSummary {
 export interface CheckoutQuoteResponse {
   items: ServerEvaluatedItem[];
   summary: ServerCheckoutSummary;
+  trackInventory?: boolean;
 }
 
 export interface CreateMercadoPagoCheckoutPayload {

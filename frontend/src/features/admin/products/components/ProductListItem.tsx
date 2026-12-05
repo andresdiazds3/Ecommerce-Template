@@ -20,6 +20,7 @@ import { formatCOP } from '@/shared/utils/currency';
 
 interface ProductListItemProps {
   product: AdminProductItem;
+  trackInventory: boolean;
   isBusy: boolean;
   isVariantsExpanded: boolean;
   onToggleVariants: (productId: string) => void;
@@ -39,6 +40,7 @@ interface ProductListItemProps {
  */
 export function ProductListItem({
   product,
+  trackInventory,
   isBusy,
   isVariantsExpanded,
   onToggleVariants,
@@ -160,13 +162,20 @@ export function ProductListItem({
 
             <div className="min-w-[110px]">
               <p className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">
-                Inventario
+                {trackInventory ? 'Inventario' : 'Disponibilidad'}
               </p>
               <div className="mt-0.5 flex items-center gap-1.5">
-                <Badge
-                  label={`${productStock} uds.`}
-                  variant={stockBadgeVariant}
-                />
+                {trackInventory ? (
+                  <Badge
+                    label={`${productStock} uds.`}
+                    variant={stockBadgeVariant}
+                  />
+                ) : (
+                  <Badge
+                    label={product.isActive ? 'Disponible' : 'Oculto'}
+                    variant={product.isActive ? 'success' : 'neutral'}
+                  />
+                )}
                 <span className="text-xs text-zinc-500">
                   · {product.variants.length} var.
                 </span>

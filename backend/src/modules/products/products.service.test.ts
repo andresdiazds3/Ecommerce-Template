@@ -766,4 +766,63 @@ describe('ProductsService (HU-07)', () => {
       code: 'NOT_FOUND',
     });
   });
+
+  it('expone hasStock=true con variantes en stock=0 cuando trackInventory=false y cancela checkouts PENDING al desactivar (FIX-04)', async () => {
+    const settingsRepoMock = {
+      getOrCreate: vi.fn().mockResolvedValue({
+        storeName: 'Horizon',
+        originCity: 'Medellín',
+        shippingMode: 'FLAT_NATIONAL',
+        flatShippingCop: 15000,
+        localCityShippingCop: 8000,
+        nationalShippingCop: 15000,
+        freeShippingThresholdCop: 200000,
+        enableMercadoPago: true,
+        enableBankTransfer: true,
+        enableCashOnDelivery: false,
+        trackInventory: false,
+        whatsappMessageTemplate: null,
+        updatedAt: new Date(),
+      }),
+    };
+    const pendingCanceller = {
+      cancelPendingCheckoutsForCatalogTarget: vi.fn().mockResolvedValue(2),
+    };
+
+    const untrackedProductsService = new ProductsService(
+      productsRepo as unknown as ProductsRepository,
+      categoriesRepo as unknown as CategoriesRepository,
+      storageProvider as unknown as IStorageProvider,
+      imageOptimizer,
+      settingsRepoMock,
+      pendingCanceller,
+    );
+
+    productsRepo.findPublicBySlug.mockResolvedValueOnce(
+      buildProduct({
+        variants: [buildVariant({ stock: 0 })],
+      }),
+    );
+    const pub = await untrackedProductsService.getPublicBySlug(
+      'camiseta-esencial-algodon',
+    );
+    expect(pub.trackInventory).toBe(false);
+    expect(pub.hasStock).toBe(true);
+
+    productsRepo.findById.mockResolvedValueOnce(buildProduct({ isActive: true }));
+    productsRepo.updateStatus.mockResolvedValueOnce(
+      buildProduct({ isActive: false }),
+    );
+    const deactivated = await untrackedProductsService.updateStatus(
+      'prod-1',
+      false,
+    );
+    expect(deactivated.cancelledPendingCheckouts).toBe(2);
+    expect(
+      pendingCanceller.cancelPendingCheckoutsForCatalogTarget,
+    ).toHaveBeenCalledWith(
+      { productId: 'prod-1' },
+      expect.stringContaining('desactivado'),
+    );
+  });
 });

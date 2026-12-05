@@ -6,6 +6,7 @@ import { formatCOP } from '@/shared/utils/currency';
 interface VariantSelectorProps {
   variants: PublicProductVariant[];
   selectedVariantId: string | null;
+  trackInventory?: boolean;
   onSelectVariant: (variant: PublicProductVariant) => void;
 }
 
@@ -17,6 +18,7 @@ interface VariantSelectorProps {
 export function VariantSelector({
   variants,
   selectedVariantId,
+  trackInventory = true,
   onSelectVariant,
 }: VariantSelectorProps) {
   const selectedVariant =
@@ -64,15 +66,18 @@ export function VariantSelector({
       const matching = variants.filter(
         (v) => v.color?.trim().toLowerCase() === color.toLowerCase(),
       );
-      // Conserva la talla actual si existe y tiene stock; si no, elige la primera con stock
+      // Conserva la talla actual si existe y está disponible; si no, elige la primera disponible
+      const isVariantAvailable = (v: PublicProductVariant) =>
+        !trackInventory || v.stock > 0;
       const sameSize = selectedVariant?.size
         ? matching.find(
             (v) =>
               v.size?.trim().toLowerCase() ===
-                selectedVariant.size?.trim().toLowerCase() && v.stock > 0,
+                selectedVariant.size?.trim().toLowerCase() &&
+              isVariantAvailable(v),
           )
         : undefined;
-      const firstInStock = matching.find((v) => v.stock > 0);
+      const firstInStock = matching.find(isVariantAvailable);
       const next = sameSize ?? firstInStock ?? matching[0];
       if (next) onSelectVariant(next);
     }
@@ -93,11 +98,13 @@ export function VariantSelector({
               const { hex, isLight } = resolveColorSwatch(color);
               const isSelected =
                 color.toLowerCase() === activeColor.toLowerCase();
-              const colorHasStock = variants.some(
-                (v) =>
-                  v.color?.trim().toLowerCase() === color.toLowerCase() &&
-                  v.stock > 0,
-              );
+              const colorHasStock =
+                !trackInventory ||
+                variants.some(
+                  (v) =>
+                    v.color?.trim().toLowerCase() === color.toLowerCase() &&
+                    v.stock > 0,
+                );
 
               return (
                 <button
@@ -126,7 +133,7 @@ export function VariantSelector({
           <div className="flex flex-wrap gap-2">
             {variantsForColor.map((variant) => {
               const isSelected = variant.id === selectedVariant?.id;
-              const isOutOfStock = variant.stock <= 0;
+              const isOutOfStock = trackInventory && variant.stock <= 0;
 
               return (
                 <button
@@ -159,7 +166,7 @@ export function VariantSelector({
       <div className="flex flex-wrap gap-2">
         {variants.map((variant) => {
           const isSelected = variant.id === selectedVariant?.id;
-          const isOutOfStock = variant.stock <= 0;
+          const isOutOfStock = trackInventory && variant.stock <= 0;
 
           return (
             <button

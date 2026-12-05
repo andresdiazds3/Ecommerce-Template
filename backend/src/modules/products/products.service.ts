@@ -17,6 +17,8 @@ import {
 } from '../../shared/utils/pricing.js';
 import { slugify } from '../../shared/utils/slug.js';
 import type { CategoriesRepository } from '../categories/categories.repository.js';
+import type { PendingCheckoutCanceller } from '../orders/orders.dto.js';
+import type { SettingsRepository } from '../settings/settings.repository.js';
 import type {
   AdminProductsQueryDto,
   CreateProductDto,
@@ -36,7 +38,15 @@ export class ProductsService {
     private readonly categoriesRepo: CategoriesRepository,
     private readonly storageProvider: IStorageProvider,
     private readonly imageOptimizer: ImageOptimizerFn = optimizeProductImage,
+    private readonly settingsRepo?: Pick<SettingsRepository, 'getOrCreate'>,
+    private readonly pendingCheckoutCanceller?: PendingCheckoutCanceller,
   ) {}
+
+  private async resolveTrackInventory(): Promise<boolean> {
+    if (!this.settingsRepo) return true;
+    const settings = await this.settingsRepo.getOrCreate();
+    return settings.trackInventory;
+  }
 
   private attachPricing<T extends PricingInput>(product: T) {
     return {
@@ -49,7 +59,7 @@ export class ProductsService {
     T extends PricingInput & {
       variants: Array<{ priceOverride: number | null; stock: number }>;
     },
-  >(product: T) {
+  >(product: T, trackInventory: boolean) {
     const pricing = calculateEffectivePrice(product);
     const enrichedVariants = product.variants.map((variant) => ({
       ...variant,
@@ -62,7 +72,9 @@ export class ProductsService {
       enrichedVariants.length > 0
         ? Math.min(...enrichedVariants.map((v) => v.pricing.effectivePrice))
         : pricing.effectivePrice;
-    const hasStock = enrichedVariants.some((v) => v.stock > 0);
+    const hasStock = trackInventory
+      ? enrichedVariants.some((v) => v.stock > 0)
+      : enrichedVariants.length > 0;
 
     return {
       ...product,
@@ -71,21 +83,27 @@ export class ProductsService {
       hasVariantPricing,
       minEffectivePrice,
       hasStock,
+      trackInventory,
     };
   }
 
   async listPublic(query: PublicProductsQueryDto) {
-    const { items, total } = await this.productsRepo.findPublicCatalog({
-      search: query.search?.trim() || undefined,
-      categorySlug: query.category?.trim() || undefined,
-      onSale: query.onSale === 'true' ? true : undefined,
-      sort: query.sort,
-      page: query.page,
-      limit: query.limit,
-    });
+    const [{ items, total }, trackInventory] = await Promise.all([
+      this.productsRepo.findPublicCatalog({
+        search: query.search?.trim() || undefined,
+        categorySlug: query.category?.trim() || undefined,
+        onSale: query.onSale === 'true' ? true : undefined,
+        sort: query.sort,
+        page: query.page,
+        limit: query.limit,
+      }),
+      this.resolveTrackInventory(),
+    ]);
 
     return {
-      products: items.map((product) => this.enrichPublicProduct(product)),
+      products: items.map((product) =>
+        this.enrichPublicProduct(product, trackInventory),
+      ),
       pagination: {
         page: query.page,
         limit: query.limit,
@@ -96,11 +114,14 @@ export class ProductsService {
   }
 
   async getPublicBySlug(slug: string) {
-    const product = await this.productsRepo.findPublicBySlug(slug);
+    const [product, trackInventory] = await Promise.all([
+      this.productsRepo.findPublicBySlug(slug),
+      this.resolveTrackInventory(),
+    ]);
     if (!product) {
       throw AppError.notFound('Producto no encontrado');
     }
-    return this.enrichPublicProduct(product);
+    return this.enrichPublicProduct(product, trackInventory);
   }
 
   async listForAdmin(query: AdminProductsQueryDto = {}) {
@@ -284,10 +305,20 @@ export class ProductsService {
   async updateStatus(id: string, isActive: boolean) {
     const existing = await this.getById(id);
     if (existing.isActive === isActive) {
-      return existing;
+      return { ...existing, cancelledPendingCheckouts: 0 };
     }
     const updated = await this.productsRepo.updateStatus(id, isActive);
-    return this.attachPricing(updated);
+    const cancelledPendingCheckouts =
+      !isActive && this.pendingCheckoutCanceller
+        ? await this.pendingCheckoutCanceller.cancelPendingCheckoutsForCatalogTarget(
+            { productId: id },
+            `Cancelada automáticamente porque el producto "${existing.name}" fue desactivado por el administrador.`,
+          )
+        : 0;
+    return {
+      ...this.attachPricing(updated),
+      cancelledPendingCheckouts,
+    };
   }
 
   /**
@@ -452,9 +483,23 @@ export class ProductsService {
   ) {
     const existing = await this.getOwnedVariantOrThrow(productId, variantId);
     if (existing.isActive === isActive) {
-      return existing;
+      return { ...existing, cancelledPendingCheckouts: 0 };
     }
-    return this.productsRepo.updateVariantStatus(variantId, isActive);
+    const updated = await this.productsRepo.updateVariantStatus(
+      variantId,
+      isActive,
+    );
+    const cancelledPendingCheckouts =
+      !isActive && this.pendingCheckoutCanceller
+        ? await this.pendingCheckoutCanceller.cancelPendingCheckoutsForCatalogTarget(
+            { variantId },
+            `Cancelada automáticamente porque la variante "${existing.label}" fue desactivada por el administrador.`,
+          )
+        : 0;
+    return {
+      ...updated,
+      cancelledPendingCheckouts,
+    };
   }
 
   async removeVariant(productId: string, variantId: string) {
