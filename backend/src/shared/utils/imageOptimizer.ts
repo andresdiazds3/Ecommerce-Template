@@ -6,10 +6,11 @@ import { AppError } from '../errors/AppError.js';
 sharp.cache(false);
 sharp.concurrency(1);
 
-const MAX_DIMENSION_PX = 1600;
+const MAX_DIMENSION_PX = 2048;
 const MAX_INPUT_PIXELS = 25_000_000; // 25 MP: protege contra decompression bombs
-const WEBP_QUALITY = 82;
-const WEBP_EFFORT = 3; // Equilibrio óptimo entre velocidad (~40 ms) y compresión
+const WEBP_QUALITY = 92;
+const WEBP_ALPHA_QUALITY = 95;
+const WEBP_EFFORT = 4; // Mayor eficiencia de compresión preservando nitidez en telas y detalles
 
 export interface OptimizedImageResult {
   buffer: Buffer;
@@ -24,8 +25,8 @@ export type ImageOptimizerFn = (
 /**
  * Optimiza imágenes de producto en memoria antes de subirlas a Cloudflare R2:
  * - Auto-rota según EXIF y elimina metadatos (GPS/cámara).
- * - Redimensiona a máximo 1600x1600 px sin agrandar imágenes pequeñas.
- * - Convierte a WebP (quality 82) para reducir peso ~75-90% (RNF-01 LCP < 2s).
+ * - Redimensiona a máximo 2048x2048 px sin agrandar imágenes pequeñas (nitidez en pantallas Retina).
+ * - Convierte a WebP de alta fidelidad (quality 92, smartSubsample) reduciendo peso sin degradar detalle.
  */
 export async function optimizeProductImage(
   input: Buffer,
@@ -44,6 +45,8 @@ export async function optimizeProductImage(
       })
       .webp({
         quality: WEBP_QUALITY,
+        alphaQuality: WEBP_ALPHA_QUALITY,
+        smartSubsample: true,
         effort: WEBP_EFFORT,
       })
       .toBuffer();
