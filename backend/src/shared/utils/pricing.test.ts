@@ -133,5 +133,14 @@ describe('calculateEffectivePrice (HU-08)', () => {
       discountPercent: 10,
       hasActiveDiscount: true,
     });
+
+    // FIX-02: Con applyDiscount=false, ignora la oferta del producto y cobra el precio base/propio
+    expect(calculateVariantEffectivePrice(coffeeProduct, 50000, false)).toEqual({
+      basePrice: 50000,
+      effectivePrice: 50000,
+      discountAmount: 0,
+      discountPercent: 0,
+      hasActiveDiscount: false,
+    });
   });
 });

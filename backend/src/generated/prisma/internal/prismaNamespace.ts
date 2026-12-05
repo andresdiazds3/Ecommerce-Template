@@ -1287,6 +1287,7 @@ export const ProductVariantScalarFieldEnum = {
   size: 'size',
   label: 'label',
   priceOverride: 'priceOverride',
+  applyDiscount: 'applyDiscount',
   stock: 'stock',
   isActive: 'isActive',
   createdAt: 'createdAt',

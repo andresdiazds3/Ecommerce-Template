@@ -44,6 +44,7 @@ export type ProductVariantMinAggregateOutputType = {
   size: string | null
   label: string | null
   priceOverride: number | null
+  applyDiscount: boolean | null
   stock: number | null
   isActive: boolean | null
   createdAt: Date | null
@@ -58,6 +59,7 @@ export type ProductVariantMaxAggregateOutputType = {
   size: string | null
   label: string | null
   priceOverride: number | null
+  applyDiscount: boolean | null
   stock: number | null
   isActive: boolean | null
   createdAt: Date | null
@@ -72,6 +74,7 @@ export type ProductVariantCountAggregateOutputType = {
   size: number
   label: number
   priceOverride: number
+  applyDiscount: number
   stock: number
   isActive: number
   createdAt: number
@@ -98,6 +101,7 @@ export type ProductVariantMinAggregateInputType = {
   size?: true
   label?: true
   priceOverride?: true
+  applyDiscount?: true
   stock?: true
   isActive?: true
   createdAt?: true
@@ -112,6 +116,7 @@ export type ProductVariantMaxAggregateInputType = {
   size?: true
   label?: true
   priceOverride?: true
+  applyDiscount?: true
   stock?: true
   isActive?: true
   createdAt?: true
@@ -126,6 +131,7 @@ export type ProductVariantCountAggregateInputType = {
   size?: true
   label?: true
   priceOverride?: true
+  applyDiscount?: true
   stock?: true
   isActive?: true
   createdAt?: true
@@ -227,6 +233,7 @@ export type ProductVariantGroupByOutputType = {
   size: string | null
   label: string
   priceOverride: number | null
+  applyDiscount: boolean
   stock: number
   isActive: boolean
   createdAt: Date
@@ -264,6 +271,7 @@ export type ProductVariantWhereInput = {
   size?: Prisma.StringNullableFilter<"ProductVariant"> | string | null
   label?: Prisma.StringFilter<"ProductVariant"> | string
   priceOverride?: Prisma.IntNullableFilter<"ProductVariant"> | number | null
+  applyDiscount?: Prisma.BoolFilter<"ProductVariant"> | boolean
   stock?: Prisma.IntFilter<"ProductVariant"> | number
   isActive?: Prisma.BoolFilter<"ProductVariant"> | boolean
   createdAt?: Prisma.DateTimeFilter<"ProductVariant"> | Date | string
@@ -280,6 +288,7 @@ export type ProductVariantOrderByWithRelationInput = {
   size?: Prisma.SortOrderInput | Prisma.SortOrder
   label?: Prisma.SortOrder
   priceOverride?: Prisma.SortOrderInput | Prisma.SortOrder
+  applyDiscount?: Prisma.SortOrder
   stock?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -299,6 +308,7 @@ export type ProductVariantWhereUniqueInput = Prisma.AtLeast<{
   size?: Prisma.StringNullableFilter<"ProductVariant"> | string | null
   label?: Prisma.StringFilter<"ProductVariant"> | string
   priceOverride?: Prisma.IntNullableFilter<"ProductVariant"> | number | null
+  applyDiscount?: Prisma.BoolFilter<"ProductVariant"> | boolean
   stock?: Prisma.IntFilter<"ProductVariant"> | number
   isActive?: Prisma.BoolFilter<"ProductVariant"> | boolean
   createdAt?: Prisma.DateTimeFilter<"ProductVariant"> | Date | string
@@ -315,6 +325,7 @@ export type ProductVariantOrderByWithAggregationInput = {
   size?: Prisma.SortOrderInput | Prisma.SortOrder
   label?: Prisma.SortOrder
   priceOverride?: Prisma.SortOrderInput | Prisma.SortOrder
+  applyDiscount?: Prisma.SortOrder
   stock?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -337,6 +348,7 @@ export type ProductVariantScalarWhereWithAggregatesInput = {
   size?: Prisma.StringNullableWithAggregatesFilter<"ProductVariant"> | string | null
   label?: Prisma.StringWithAggregatesFilter<"ProductVariant"> | string
   priceOverride?: Prisma.IntNullableWithAggregatesFilter<"ProductVariant"> | number | null
+  applyDiscount?: Prisma.BoolWithAggregatesFilter<"ProductVariant"> | boolean
   stock?: Prisma.IntWithAggregatesFilter<"ProductVariant"> | number
   isActive?: Prisma.BoolWithAggregatesFilter<"ProductVariant"> | boolean
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"ProductVariant"> | Date | string
@@ -350,6 +362,7 @@ export type ProductVariantCreateInput = {
   size?: string | null
   label: string
   priceOverride?: number | null
+  applyDiscount?: boolean
   stock?: number
   isActive?: boolean
   createdAt?: Date | string
@@ -366,6 +379,7 @@ export type ProductVariantUncheckedCreateInput = {
   size?: string | null
   label: string
   priceOverride?: number | null
+  applyDiscount?: boolean
   stock?: number
   isActive?: boolean
   createdAt?: Date | string
@@ -380,6 +394,7 @@ export type ProductVariantUpdateInput = {
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
   stock?: Prisma.IntFieldUpdateOperationsInput | number
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -396,6 +411,7 @@ export type ProductVariantUncheckedUpdateInput = {
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
   stock?: Prisma.IntFieldUpdateOperationsInput | number
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -411,6 +427,7 @@ export type ProductVariantCreateManyInput = {
   size?: string | null
   label: string
   priceOverride?: number | null
+  applyDiscount?: boolean
   stock?: number
   isActive?: boolean
   createdAt?: Date | string
@@ -424,6 +441,7 @@ export type ProductVariantUpdateManyMutationInput = {
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
   stock?: Prisma.IntFieldUpdateOperationsInput | number
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -438,6 +456,7 @@ export type ProductVariantUncheckedUpdateManyInput = {
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
   stock?: Prisma.IntFieldUpdateOperationsInput | number
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -462,6 +481,7 @@ export type ProductVariantCountOrderByAggregateInput = {
   size?: Prisma.SortOrder
   label?: Prisma.SortOrder
   priceOverride?: Prisma.SortOrder
+  applyDiscount?: Prisma.SortOrder
   stock?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -481,6 +501,7 @@ export type ProductVariantMaxOrderByAggregateInput = {
   size?: Prisma.SortOrder
   label?: Prisma.SortOrder
   priceOverride?: Prisma.SortOrder
+  applyDiscount?: Prisma.SortOrder
   stock?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -495,6 +516,7 @@ export type ProductVariantMinOrderByAggregateInput = {
   size?: Prisma.SortOrder
   label?: Prisma.SortOrder
   priceOverride?: Prisma.SortOrder
+  applyDiscount?: Prisma.SortOrder
   stock?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -576,6 +598,7 @@ export type ProductVariantCreateWithoutProductInput = {
   size?: string | null
   label: string
   priceOverride?: number | null
+  applyDiscount?: boolean
   stock?: number
   isActive?: boolean
   createdAt?: Date | string
@@ -590,6 +613,7 @@ export type ProductVariantUncheckedCreateWithoutProductInput = {
   size?: string | null
   label: string
   priceOverride?: number | null
+  applyDiscount?: boolean
   stock?: number
   isActive?: boolean
   createdAt?: Date | string
@@ -634,6 +658,7 @@ export type ProductVariantScalarWhereInput = {
   size?: Prisma.StringNullableFilter<"ProductVariant"> | string | null
   label?: Prisma.StringFilter<"ProductVariant"> | string
   priceOverride?: Prisma.IntNullableFilter<"ProductVariant"> | number | null
+  applyDiscount?: Prisma.BoolFilter<"ProductVariant"> | boolean
   stock?: Prisma.IntFilter<"ProductVariant"> | number
   isActive?: Prisma.BoolFilter<"ProductVariant"> | boolean
   createdAt?: Prisma.DateTimeFilter<"ProductVariant"> | Date | string
@@ -647,6 +672,7 @@ export type ProductVariantCreateWithoutOrderItemsInput = {
   size?: string | null
   label: string
   priceOverride?: number | null
+  applyDiscount?: boolean
   stock?: number
   isActive?: boolean
   createdAt?: Date | string
@@ -662,6 +688,7 @@ export type ProductVariantUncheckedCreateWithoutOrderItemsInput = {
   size?: string | null
   label: string
   priceOverride?: number | null
+  applyDiscount?: boolean
   stock?: number
   isActive?: boolean
   createdAt?: Date | string
@@ -691,6 +718,7 @@ export type ProductVariantUpdateWithoutOrderItemsInput = {
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
   stock?: Prisma.IntFieldUpdateOperationsInput | number
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -706,6 +734,7 @@ export type ProductVariantUncheckedUpdateWithoutOrderItemsInput = {
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
   stock?: Prisma.IntFieldUpdateOperationsInput | number
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -719,6 +748,7 @@ export type ProductVariantCreateManyProductInput = {
   size?: string | null
   label: string
   priceOverride?: number | null
+  applyDiscount?: boolean
   stock?: number
   isActive?: boolean
   createdAt?: Date | string
@@ -732,6 +762,7 @@ export type ProductVariantUpdateWithoutProductInput = {
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
   stock?: Prisma.IntFieldUpdateOperationsInput | number
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -746,6 +777,7 @@ export type ProductVariantUncheckedUpdateWithoutProductInput = {
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
   stock?: Prisma.IntFieldUpdateOperationsInput | number
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -760,6 +792,7 @@ export type ProductVariantUncheckedUpdateManyWithoutProductInput = {
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
   stock?: Prisma.IntFieldUpdateOperationsInput | number
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -805,6 +838,7 @@ export type ProductVariantSelect<ExtArgs extends runtime.Types.Extensions.Intern
   size?: boolean
   label?: boolean
   priceOverride?: boolean
+  applyDiscount?: boolean
   stock?: boolean
   isActive?: boolean
   createdAt?: boolean
@@ -822,6 +856,7 @@ export type ProductVariantSelectCreateManyAndReturn<ExtArgs extends runtime.Type
   size?: boolean
   label?: boolean
   priceOverride?: boolean
+  applyDiscount?: boolean
   stock?: boolean
   isActive?: boolean
   createdAt?: boolean
@@ -837,6 +872,7 @@ export type ProductVariantSelectUpdateManyAndReturn<ExtArgs extends runtime.Type
   size?: boolean
   label?: boolean
   priceOverride?: boolean
+  applyDiscount?: boolean
   stock?: boolean
   isActive?: boolean
   createdAt?: boolean
@@ -852,13 +888,14 @@ export type ProductVariantSelectScalar = {
   size?: boolean
   label?: boolean
   priceOverride?: boolean
+  applyDiscount?: boolean
   stock?: boolean
   isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type ProductVariantOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "productId" | "sku" | "color" | "size" | "label" | "priceOverride" | "stock" | "isActive" | "createdAt" | "updatedAt", ExtArgs["result"]["productVariant"]>
+export type ProductVariantOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "productId" | "sku" | "color" | "size" | "label" | "priceOverride" | "applyDiscount" | "stock" | "isActive" | "createdAt" | "updatedAt", ExtArgs["result"]["productVariant"]>
 export type ProductVariantInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   product?: boolean | Prisma.ProductDefaultArgs<ExtArgs>
   orderItems?: boolean | Prisma.ProductVariant$orderItemsArgs<ExtArgs>
@@ -885,6 +922,7 @@ export type $ProductVariantPayload<ExtArgs extends runtime.Types.Extensions.Inte
     size: string | null
     label: string
     priceOverride: number | null
+    applyDiscount: boolean
     stock: number
     isActive: boolean
     createdAt: Date
@@ -1321,6 +1359,7 @@ export interface ProductVariantFieldRefs {
   readonly size: Prisma.FieldRef<"ProductVariant", 'String'>
   readonly label: Prisma.FieldRef<"ProductVariant", 'String'>
   readonly priceOverride: Prisma.FieldRef<"ProductVariant", 'Int'>
+  readonly applyDiscount: Prisma.FieldRef<"ProductVariant", 'Boolean'>
   readonly stock: Prisma.FieldRef<"ProductVariant", 'Int'>
   readonly isActive: Prisma.FieldRef<"ProductVariant", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"ProductVariant", 'DateTime'>

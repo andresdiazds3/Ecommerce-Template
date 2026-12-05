@@ -845,4 +845,36 @@ describe('OrdersService — Mis Pedidos (HU-14) y Reserva Atómica Temporal (HU-
       'ORD_MP_OPEN_99',
     );
   });
+
+  it('cobra descuento solo en las variantes con applyDiscount=true durante la cotización de checkout (FIX-02)', async () => {
+    const discountedVariant = buildDbVariant({
+      id: VARIANT_ID_1,
+      applyDiscount: true,
+    });
+    const fullPriceVariant = buildDbVariant({
+      id: VARIANT_ID_2,
+      sku: 'CAM-BLA-M',
+      label: 'Blanco / M',
+      applyDiscount: false,
+    });
+
+    ordersRepo.findVariantsForCheckout.mockResolvedValueOnce([
+      discountedVariant,
+      fullPriceVariant,
+    ]);
+
+    const quote = await service.quoteCheckout({
+      shippingCity: 'Bogotá',
+      items: [
+        { variantId: VARIANT_ID_1, quantity: 1 },
+        { variantId: VARIANT_ID_2, quantity: 1 },
+      ],
+    });
+
+    expect(quote.items[0]?.unitFinalPrice).toBe(72250);
+    expect(quote.items[0]?.hasActiveDiscount).toBe(true);
+    expect(quote.items[1]?.unitFinalPrice).toBe(85000);
+    expect(quote.items[1]?.hasActiveDiscount).toBe(false);
+    expect(quote.summary.subtotalFinal).toBe(72250 + 85000);
+  });
 });

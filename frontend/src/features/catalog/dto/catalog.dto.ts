@@ -20,6 +20,7 @@ export interface PublicProductVariant {
   size: string | null;
   label: string;
   priceOverride: number | null;
+  applyDiscount?: boolean;
   stock: number;
   pricing: PublicProductPricing;
 }
@@ -51,6 +52,7 @@ export interface PublicProduct {
   variants: PublicProductVariant[];
   pricing: PublicProductPricing;
   hasVariantPricing: boolean;
+  hasPartialDiscount?: boolean;
   minEffectivePrice: number;
   hasStock: boolean;
   trackInventory?: boolean;

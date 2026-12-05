@@ -141,6 +141,7 @@ model ProductVariant {
   size          String?
   label         String
   priceOverride Int?     @map("price_override")
+  applyDiscount Boolean  @default(true) @map("apply_discount")
   stock         Int      @default(0)
   isActive      Boolean  @default(true) @map("is_active")
   createdAt     DateTime @default(now()) @map("created_at")

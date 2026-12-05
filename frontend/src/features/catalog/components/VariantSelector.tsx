@@ -44,6 +44,30 @@ export function VariantSelector({
     [variants],
   );
 
+  const hasPartialDiscount = useMemo(() => {
+    const withDiscount = variants.filter(
+      (v) => v.pricing.hasActiveDiscount,
+    ).length;
+    return withDiscount > 0 && withDiscount < variants.length;
+  }, [variants]);
+
+  const renderPartialDiscountTag = (
+    variant: PublicProductVariant,
+    isSelected: boolean,
+    withLeadingMargin = false,
+  ) => {
+    if (!hasPartialDiscount || !variant.pricing.hasActiveDiscount) return null;
+    return (
+      <span
+        className={`${withLeadingMargin ? 'ml-1.5 ' : ''}text-[10px] font-semibold ${
+          isSelected ? 'text-emerald-300' : 'text-emerald-700'
+        }`}
+      >
+        -{variant.pricing.discountPercent}%
+      </span>
+    );
+  };
+
   const useTwoAxis = distinctColors.length > 0 && hasSizes;
 
   if (variants.length === 0) {
@@ -149,7 +173,8 @@ export function VariantSelector({
                         : 'border-zinc-300 bg-white text-zinc-900 hover:border-zinc-950'
                   }`}
                 >
-                  {variant.size || variant.label}
+                  <span>{variant.size || variant.label}</span>
+                  {renderPartialDiscountTag(variant, isSelected, true)}
                 </button>
               );
             })}
@@ -183,6 +208,7 @@ export function VariantSelector({
               }`}
             >
               <span>{variant.label}</span>
+              {renderPartialDiscountTag(variant, isSelected)}
               {variant.priceOverride != null ? (
                 <span
                   className={

@@ -18,6 +18,7 @@ import {
 } from '@/features/admin/categories/dto/adminCategories.dto';
 import { extractApiErrorMessage } from '@/features/auth/api/auth.api';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
+import { formatCancelledCheckoutsNotice } from '@/shared/utils/adminFeedback';
 import { FormField } from '@/shared/components/ui/FormField';
 import { mapZodFieldErrors } from '@/shared/utils/zodErrors';
 
@@ -196,12 +197,9 @@ export function AdminCategoriesPage() {
       setCategories((prev) =>
         prev.map((item) => (item.id === updated.id ? updated : item)),
       );
-      const cancelledSuffix =
-        !updated.isActive &&
-        updated.cancelledPendingCheckouts &&
-        updated.cancelledPendingCheckouts > 0
-          ? ` Se canceló automáticamente ${updated.cancelledPendingCheckouts} pago(s) pendiente(s) en curso.`
-          : '';
+      const cancelledSuffix = updated.isActive
+        ? ''
+        : formatCancelledCheckoutsNotice(updated.cancelledPendingCheckouts);
       setFeedback({
         variant: 'success',
         text: updated.isActive

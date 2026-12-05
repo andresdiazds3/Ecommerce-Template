@@ -87,6 +87,7 @@ export class OrdersRepository {
         size: true,
         label: true,
         priceOverride: true,
+        applyDiscount: true,
         stock: true,
         isActive: true,
         product: {

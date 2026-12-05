@@ -105,6 +105,17 @@ export const updateProductDiscountSchema = z
       .max(1_000_000_000, 'El precio promocional supera el límite permitido')
       .nullable()
       .optional(),
+    /**
+     * Alcance opcional por variantes (FIX-02):
+     * - `undefined`: conserva la selección actual (ej. toggle rápido 1-clic `isOnSale`).
+     * - `null`: aplica la oferta a todas las variantes del producto.
+     * - `string[]`: aplica la oferta únicamente a los IDs indicados.
+     */
+    variantIds: z
+      .array(z.string().uuid('ID de variante inválido'))
+      .max(200, 'No puedes seleccionar más de 200 variantes')
+      .nullable()
+      .optional(),
   })
   .refine(
     (data) => !(data.discountPercent != null && data.salePrice != null),

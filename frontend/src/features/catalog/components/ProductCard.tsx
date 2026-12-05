@@ -97,7 +97,9 @@ export function ProductCard({ product }: ProductCardProps) {
         <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-col gap-1.5">
           {product.pricing.hasActiveDiscount ? (
             <span className="inline-flex items-center rounded-sm bg-zinc-950 px-2 py-0.5 text-[11px] font-medium tracking-wide text-white">
-              -{product.pricing.discountPercent}%
+              {product.hasPartialDiscount
+                ? `Hasta -${product.pricing.discountPercent}%`
+                : `-${product.pricing.discountPercent}%`}
             </span>
           ) : null}
           {!product.hasStock ? (

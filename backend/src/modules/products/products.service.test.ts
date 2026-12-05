@@ -82,6 +82,7 @@ describe('ProductsService (HU-07)', () => {
       update: vi.fn(),
       updateStatus: vi.fn(),
       updateDiscount: vi.fn(),
+      setDiscountVariants: vi.fn().mockResolvedValue(undefined),
       deleteById: vi.fn(),
       countOrderItemsByProduct: vi.fn(),
       findVariantById: vi.fn(),
@@ -824,5 +825,67 @@ describe('ProductsService (HU-07)', () => {
       { productId: 'prod-1' },
       expect.stringContaining('desactivado'),
     );
+  });
+
+  it('aplica oferta selectiva solo a variantes elegidas, rechaza IDs ajenos y calcula hasPartialDiscount en catálogo (FIX-02)', async () => {
+    const varA = buildVariant({ id: 'var-a', applyDiscount: true });
+    const varB = buildVariant({ id: 'var-b', sku: 'CAM-BLA-M', applyDiscount: false });
+    const product = buildProduct({
+      basePrice: 100000,
+      discountPercent: 20,
+      isOnSale: true,
+      variants: [varA, varB],
+    });
+
+    // 1. Aplica descuento solo a var-a
+    productsRepo.findById.mockResolvedValueOnce(product);
+    productsRepo.updateDiscount.mockResolvedValueOnce(product);
+
+    await service.updateDiscount('prod-1', {
+      isOnSale: true,
+      discountPercent: 20,
+      variantIds: ['var-a'],
+    });
+
+    expect(productsRepo.setDiscountVariants).toHaveBeenCalledWith(
+      'prod-1',
+      ['var-a'],
+      'mock-tx',
+    );
+    expect(productsRepo.updateDiscount).toHaveBeenCalledWith(
+      'prod-1',
+      { isOnSale: true, discountPercent: 20, salePrice: null },
+      'mock-tx',
+    );
+
+    // 2. Rechaza variante ajena (anti-IDOR) y lista vacía con oferta activa
+    productsRepo.findById.mockResolvedValueOnce(product);
+    await expect(
+      service.updateDiscount('prod-1', {
+        isOnSale: true,
+        discountPercent: 20,
+        variantIds: ['var-ajena'],
+      }),
+    ).rejects.toMatchObject({ statusCode: 400, code: 'BAD_REQUEST' });
+
+    productsRepo.findById.mockResolvedValueOnce(product);
+    await expect(
+      service.updateDiscount('prod-1', {
+        isOnSale: true,
+        discountPercent: 20,
+        variantIds: [],
+      }),
+    ).rejects.toMatchObject({ statusCode: 400, code: 'BAD_REQUEST' });
+
+    // 3. Catálogo público refleja descuento solo en var-a, hasPartialDiscount=true y hasVariantPricing=true
+    productsRepo.findPublicBySlug.mockResolvedValueOnce(product);
+    const pub = await service.getPublicBySlug('camiseta-esencial-algodon');
+    expect(pub.hasPartialDiscount).toBe(true);
+    expect(pub.hasVariantPricing).toBe(true);
+    expect(pub.minEffectivePrice).toBe(80000);
+    expect(pub.variants[0]?.pricing.effectivePrice).toBe(80000);
+    expect(pub.variants[0]?.pricing.hasActiveDiscount).toBe(true);
+    expect(pub.variants[1]?.pricing.effectivePrice).toBe(100000);
+    expect(pub.variants[1]?.pricing.hasActiveDiscount).toBe(false);
   });
 });

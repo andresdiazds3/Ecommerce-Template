@@ -432,6 +432,7 @@ export class OrdersService {
             isOnSale: variant.product.isOnSale,
           },
           variant.priceOverride,
+          variant.applyDiscount ?? true,
         );
 
         const lineBaseTotal = pricing.basePrice * reqItem.quantity;

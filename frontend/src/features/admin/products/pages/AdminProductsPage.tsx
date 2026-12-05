@@ -31,6 +31,7 @@ import {
 } from '@/features/admin/products/dto/adminProducts.dto';
 import { extractApiErrorMessage } from '@/features/auth/api/auth.api';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
+import { formatCancelledCheckoutsNotice } from '@/shared/utils/adminFeedback';
 import { formatCOP } from '@/shared/utils/currency';
 
 const ALL_CATEGORIES = '__ALL__';
@@ -259,12 +260,9 @@ export function AdminProductsPage() {
         !product.isActive,
       );
       replaceProduct(updated);
-      const cancelledSuffix =
-        !updated.isActive &&
-        updated.cancelledPendingCheckouts &&
-        updated.cancelledPendingCheckouts > 0
-          ? ` Se canceló automáticamente ${updated.cancelledPendingCheckouts} pago(s) pendiente(s) en curso.`
-          : '';
+      const cancelledSuffix = updated.isActive
+        ? ''
+        : formatCancelledCheckoutsNotice(updated.cancelledPendingCheckouts);
       setFeedback({
         variant: 'success',
         text: updated.isActive
@@ -439,12 +437,9 @@ export function AdminProductsPage() {
         !variant.isActive,
       );
       replaceVariantInProduct(productId, updated, false);
-      const cancelledSuffix =
-        !updated.isActive &&
-        updated.cancelledPendingCheckouts &&
-        updated.cancelledPendingCheckouts > 0
-          ? ` Se canceló automáticamente ${updated.cancelledPendingCheckouts} pago(s) pendiente(s) en curso.`
-          : '';
+      const cancelledSuffix = updated.isActive
+        ? ''
+        : formatCancelledCheckoutsNotice(updated.cancelledPendingCheckouts);
       setFeedback({
         variant: 'success',
         text: updated.isActive

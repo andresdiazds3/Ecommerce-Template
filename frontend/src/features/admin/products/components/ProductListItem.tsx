@@ -69,6 +69,14 @@ export function ProductListItem({
       )
     : product.pricing.effectivePrice;
 
+  const discountedVariantsCount = product.variants.filter(
+    (v) => v.applyDiscount,
+  ).length;
+  const isPartialDiscount =
+    product.variants.length > 0 &&
+    discountedVariantsCount > 0 &&
+    discountedVariantsCount < product.variants.length;
+
   const stockBadgeVariant =
     productStock === 0 ? 'error' : productStock <= 5 ? 'warning' : 'success';
 
@@ -127,7 +135,11 @@ export function ProductListItem({
                 <Badge label={product.category.name} variant="neutral" />
                 {product.pricing.hasActiveDiscount ? (
                   <Badge
-                    label={`-${product.pricing.discountPercent}%`}
+                    label={
+                      isPartialDiscount
+                        ? `-${product.pricing.discountPercent}% (${discountedVariantsCount}/${product.variants.length} var.)`
+                        : `-${product.pricing.discountPercent}%`
+                    }
                     variant="info"
                   />
                 ) : null}

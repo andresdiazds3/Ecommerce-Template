@@ -54,6 +54,7 @@ const publicProductSelect = {
       size: true,
       label: true,
       priceOverride: true,
+      applyDiscount: true,
       stock: true,
     },
   },
@@ -102,7 +103,17 @@ export class ProductsRepository {
         isActive: true,
         ...(filters.categorySlug ? { slug: filters.categorySlug } : {}),
       },
-      ...(filters.onSale ? { isOnSale: true } : {}),
+      ...(filters.onSale
+        ? {
+            isOnSale: true,
+            variants: {
+              some: {
+                isActive: true,
+                applyDiscount: true,
+              },
+            },
+          }
+        : {}),
       ...(search
         ? {
             OR: [
@@ -247,6 +258,34 @@ export class ProductsRepository {
       where: { id },
       data,
       include: adminProductInclude,
+    });
+  }
+
+  /**
+   * Actualiza qué variantes de un producto participan en la oferta (FIX-02):
+   * - `variantIds === null`: marca `applyDiscount = true` en todas las variantes.
+   * - `variantIds: string[]`: marca `true` en las seleccionadas y `false` en las demás.
+   */
+  async setDiscountVariants(
+    productId: string,
+    variantIds: string[] | null,
+    db: DbClient = prisma,
+  ): Promise<void> {
+    if (variantIds === null) {
+      await db.productVariant.updateMany({
+        where: { productId },
+        data: { applyDiscount: true },
+      });
+      return;
+    }
+
+    await db.productVariant.updateMany({
+      where: { productId, id: { in: variantIds } },
+      data: { applyDiscount: true },
+    });
+    await db.productVariant.updateMany({
+      where: { productId, id: { notIn: variantIds } },
+      data: { applyDiscount: false },
     });
   }
 

@@ -8,6 +8,7 @@ export interface AdminProductVariant {
   size: string | null;
   label: string;
   priceOverride: number | null;
+  applyDiscount: boolean;
   stock: number;
   isActive: boolean;
   cancelledPendingCheckouts?: number;
@@ -38,6 +39,7 @@ export interface UpdateProductDiscountPayload {
   isOnSale: boolean;
   discountPercent?: number | null;
   salePrice?: number | null;
+  variantIds?: string[] | null;
 }
 
 export interface AdminProductItem {

@@ -57,30 +57,62 @@ export class ProductsService {
 
   private enrichPublicProduct<
     T extends PricingInput & {
-      variants: Array<{ priceOverride: number | null; stock: number }>;
+      variants: Array<{
+        priceOverride: number | null;
+        applyDiscount?: boolean;
+        stock: number;
+      }>;
     },
   >(product: T, trackInventory: boolean) {
-    const pricing = calculateEffectivePrice(product);
+    const basePricing = calculateEffectivePrice(product);
     const enrichedVariants = product.variants.map((variant) => ({
       ...variant,
-      pricing: calculateVariantEffectivePrice(product, variant.priceOverride),
+      applyDiscount: variant.applyDiscount ?? true,
+      pricing: calculateVariantEffectivePrice(
+        product,
+        variant.priceOverride,
+        variant.applyDiscount ?? true,
+      ),
     }));
-    const hasVariantPricing = enrichedVariants.some(
-      (v) => v.priceOverride != null,
+    const discountedVariantsCount = enrichedVariants.filter(
+      (v) => v.pricing.hasActiveDiscount,
+    ).length;
+    const hasAnyVariantDiscount = discountedVariantsCount > 0;
+    const hasPartialDiscount =
+      hasAnyVariantDiscount && discountedVariantsCount < enrichedVariants.length;
+
+    const distinctEffectivePrices = new Set(
+      enrichedVariants.map((v) => v.pricing.effectivePrice),
     );
+    const hasVariantPricing =
+      enrichedVariants.some((v) => v.priceOverride != null) ||
+      distinctEffectivePrices.size > 1;
     const minEffectivePrice =
       enrichedVariants.length > 0
         ? Math.min(...enrichedVariants.map((v) => v.pricing.effectivePrice))
-        : pricing.effectivePrice;
+        : basePricing.effectivePrice;
     const hasStock = trackInventory
       ? enrichedVariants.some((v) => v.stock > 0)
       : enrichedVariants.length > 0;
+
+    // Si hay variantes activas pero ninguna tiene descuento activo, la tarjeta pública no muestra badge de oferta
+    const pricing =
+      enrichedVariants.length > 0 && !hasAnyVariantDiscount
+        ? {
+            ...basePricing,
+            effectivePrice: basePricing.basePrice,
+            discountAmount: 0,
+            discountPercent: 0,
+            hasActiveDiscount: false,
+          }
+        : basePricing;
 
     return {
       ...product,
       variants: enrichedVariants,
       pricing,
       hasVariantPricing,
+      hasPartialDiscount,
       minEffectivePrice,
       hasStock,
       trackInventory,
@@ -383,11 +415,49 @@ export class ProductsService {
       }
     }
 
-    const updated = await this.productsRepo.updateDiscount(id, {
+    const hasDiscountConfig =
+      nextDiscountPercent != null || nextSalePrice != null;
+
+    // Validación de alcance selectivo por variantes (FIX-02)
+    let normalizedVariantIds: string[] | null | undefined = dto.variantIds;
+    if (Array.isArray(dto.variantIds)) {
+      const uniqueIds = [...new Set(dto.variantIds)];
+      if (uniqueIds.length === 0 && (dto.isOnSale || hasDiscountConfig)) {
+        throw AppError.badRequest(
+          'Selecciona al menos una variante para aplicar la oferta.',
+        );
+      }
+
+      const ownedIds = new Set(existing.variants.map((v) => v.id));
+      const hasForeignVariant = uniqueIds.some((vid) => !ownedIds.has(vid));
+      if (hasForeignVariant) {
+        throw AppError.badRequest(
+          'Una o más variantes seleccionadas no pertenecen a este producto.',
+        );
+      }
+
+      normalizedVariantIds = uniqueIds;
+    }
+
+    const discountWriteData = {
       isOnSale: dto.isOnSale,
       discountPercent: nextDiscountPercent,
       salePrice: nextSalePrice,
-    });
+    };
+
+    if (normalizedVariantIds !== undefined) {
+      const updated = await this.productsRepo.runInTransaction(async (tx) => {
+        await this.productsRepo.setDiscountVariants(
+          id,
+          normalizedVariantIds,
+          tx,
+        );
+        return this.productsRepo.updateDiscount(id, discountWriteData, tx);
+      });
+      return this.attachPricing(updated);
+    }
+
+    const updated = await this.productsRepo.updateDiscount(id, discountWriteData);
 
     return this.attachPricing(updated);
   }
