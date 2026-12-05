@@ -11,6 +11,7 @@ import {
 } from './modules/categories/categories.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import {
+  adminOrdersRouter,
   checkoutRouter,
   customerOrdersRouter,
 } from './modules/orders/orders.routes.js';
@@ -67,6 +68,7 @@ export function createApp() {
   app.use('/api/admin/users', adminUsersRouter);
   app.use('/api/admin/categories', adminCategoriesRouter);
   app.use('/api/admin/products', adminProductsRouter);
+  app.use('/api/admin/orders', adminOrdersRouter);
   app.use('/api/admin/settings', adminSettingsRouter);
 
   // Manejo de rutas inexistentes y errores centralizados

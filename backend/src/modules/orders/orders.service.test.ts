@@ -160,6 +160,9 @@ describe('OrdersService — Mis Pedidos (HU-14) y Reserva Atómica Temporal (HU-
       linkGuestOrdersByEmail: vi.fn().mockResolvedValue(0),
       findByUserId: vi.fn(),
       findByIdForUser: vi.fn(),
+      findAllForAdmin: vi.fn(),
+      getAdminStatusCounts: vi.fn(),
+      findByIdForAdmin: vi.fn(),
     };
 
     paymentProvider = {
@@ -690,6 +693,58 @@ describe('OrdersService — Mis Pedidos (HU-14) y Reserva Atómica Temporal (HU-
     ).rejects.toMatchObject({
       statusCode: 400,
       code: 'BAD_REQUEST',
+    });
+  });
+
+  // ==========================================
+  // HU-20 & HU-21: Panel Admin de Pedidos + WhatsApp 1-clic
+  // ==========================================
+  it('lista pedidos administrativos con conteos KPI y enlace WhatsApp dinámico por pedido', async () => {
+    ordersRepo.findAllForAdmin.mockResolvedValueOnce({
+      items: [
+        buildOrder({
+          status: 'PENDING_TRANSFER',
+          paymentMethod: 'BANK_TRANSFER',
+        }),
+      ],
+      total: 1,
+    });
+    ordersRepo.getAdminStatusCounts.mockResolvedValueOnce([
+      { status: 'PENDING_TRANSFER', _count: { _all: 3 } },
+      { status: 'PAID', _count: { _all: 5 } },
+      { status: 'PAID_OUT_OF_STOCK', _count: { _all: 1 } },
+    ]);
+
+    const result = await service.listAdminOrders({
+      page: 1,
+      limit: 15,
+      status: 'PENDING_TRANSFER',
+    });
+
+    expect(result.counts).toEqual({
+      all: 9,
+      pendingTransfer: 3,
+      paid: 5,
+      paidOutOfStock: 1,
+      preparing: 0,
+      shipped: 0,
+    });
+    expect(result.orders[0]?.whatsappUrl).toContain(
+      'https://wa.me/573001234567?text=',
+    );
+  });
+
+  it('obtiene el detalle administrativo con whatsappUrl o responde 404 si no existe', async () => {
+    ordersRepo.findByIdForAdmin.mockResolvedValueOnce(buildOrder());
+    const found = await service.getAdminOrderById('ord-1');
+    expect(found.whatsappUrl).toContain('https://wa.me/573001234567?text=');
+
+    ordersRepo.findByIdForAdmin.mockResolvedValueOnce(null);
+    await expect(
+      service.getAdminOrderById('ord-inexistente'),
+    ).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'NOT_FOUND',
     });
   });
 });

@@ -7,10 +7,14 @@ import {
   apiRateLimiter,
   checkoutRateLimiter,
 } from '../../shared/middlewares/rateLimit.middleware.js';
-import { requireVerifiedEmail } from '../../shared/middlewares/role.middleware.js';
+import {
+  requireRole,
+  requireVerifiedEmail,
+} from '../../shared/middlewares/role.middleware.js';
 import { validate } from '../../shared/middlewares/validate.middleware.js';
 import { ordersController } from './orders.container.js';
 import {
+  adminOrdersQuerySchema,
   checkoutQuoteSchema,
   createMercadoPagoCheckoutSchema,
   myOrdersQuerySchema,
@@ -63,4 +67,22 @@ customerOrdersRouter.get(
   ordersController.getMyOrderById,
 );
 
-export { checkoutRouter, customerOrdersRouter };
+/**
+ * Rutas administrativas de gestión y filtrado de pedidos (`/api/admin/orders` — HU-20 & HU-21).
+ * Protegidas estrictamente con RBAC `ADMIN`.
+ */
+const adminOrdersRouter = Router();
+adminOrdersRouter.use(apiRateLimiter, authenticate, requireRole('ADMIN'));
+
+adminOrdersRouter.get(
+  '/',
+  validate({ query: adminOrdersQuerySchema }),
+  ordersController.listAdminOrders,
+);
+adminOrdersRouter.get(
+  '/:id',
+  validate({ params: orderIdParamSchema }),
+  ordersController.getAdminOrderById,
+);
+
+export { adminOrdersRouter, checkoutRouter, customerOrdersRouter };

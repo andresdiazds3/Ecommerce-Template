@@ -1,6 +1,7 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import { prisma, type DbClient } from '../../shared/db/prisma.js';
 import type {
+  AdminOrdersQueryDto,
   CreatePendingOrderRecord,
   PendingOrderWithReservation,
 } from './orders.dto.js';
@@ -34,6 +35,23 @@ const customerOrderSelect = {
       unitFinalPrice: true,
       quantity: true,
       lineTotal: true,
+    },
+  },
+};
+
+/** Campos administrativos completos (incluye notas internas, stockDeducted y referencias de pasarela). */
+const adminOrderSelect = {
+  ...customerOrderSelect,
+  stockDeducted: true,
+  mpPreferenceId: true,
+  mpPaymentId: true,
+  adminNote: true,
+  updatedAt: true,
+  user: {
+    select: {
+      id: true,
+      email: true,
+      fullName: true,
     },
   },
 };
@@ -366,6 +384,72 @@ export class OrdersRepository {
         userId,
       },
       select: customerOrderSelect,
+    });
+  }
+
+  /** Lista paginada y filtrable de todos los pedidos para el panel administrativo (HU-20). */
+  async findAllForAdmin(
+    query: AdminOrdersQueryDto,
+    db: DbClient = prisma,
+  ) {
+    const where: Prisma.OrderWhereInput = {};
+
+    if (query.status) {
+      where.status = query.status;
+    }
+    if (query.paymentMethod) {
+      where.paymentMethod = query.paymentMethod;
+    }
+    if (query.search) {
+      const term = query.search;
+      where.OR = [
+        { orderNumber: { contains: term, mode: 'insensitive' } },
+        { customerName: { contains: term, mode: 'insensitive' } },
+        { customerEmail: { contains: term, mode: 'insensitive' } },
+        { whatsappPhone: { contains: term, mode: 'insensitive' } },
+        { shippingCity: { contains: term, mode: 'insensitive' } },
+      ];
+    }
+
+    const [items, total] = await Promise.all([
+      db.order.findMany({
+        where,
+        select: adminOrderSelect,
+        orderBy: { createdAt: 'desc' },
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      }),
+      db.order.count({ where }),
+    ]);
+
+    return { items, total };
+  }
+
+  /** Conteos agrupados por estado para tarjetas KPI rápidas en `/admin/pedidos`. */
+  async getAdminStatusCounts(db: DbClient = prisma) {
+    return db.order.groupBy({
+      by: ['status'],
+      _count: { _all: true },
+    });
+  }
+
+  /** Obtiene el detalle completo de un pedido para admin, incluyendo auditoría de webhooks. */
+  async findByIdForAdmin(orderId: string, db: DbClient = prisma) {
+    return db.order.findUnique({
+      where: { id: orderId },
+      select: {
+        ...adminOrderSelect,
+        webhookEvents: {
+          orderBy: { processedAt: 'desc' },
+          take: 10,
+          select: {
+            id: true,
+            topic: true,
+            mpStatus: true,
+            processedAt: true,
+          },
+        },
+      },
     });
   }
 }

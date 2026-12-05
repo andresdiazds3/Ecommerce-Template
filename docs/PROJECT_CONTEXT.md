@@ -43,9 +43,9 @@
 - [x] **HU-16** *(D8–D9)* — Webhooks Mercado Pago (`/api/webhooks/mercadopago`) con validación HMAC-SHA256 (`timingSafeEqual`), anti-replay, consulta servidor-a-servidor (`GET /v1/orders/{id}` / `GET /v1/payments/{id}`), idempotencia ACID en `WebhookEvent` y confirmación/restauración de órdenes.
 - [x] **HU-17** *(D9–D10)* — Descuento/reserva atómica de stock (`stock >= quantity`, `PT10M`, liberación automática) y red de seguridad `PAID_OUT_OF_STOCK`.
 - [x] **HU-18** *(D10)* — Pantallas definitivas de resultado post-checkout (`CheckoutResultPage`: Success con animación / Pending / Failure) sin mutar DB y limpieza condicional del carrito.
-- [x] **HU-19** *(D10–D11)* — Checkout por transferencia bancaria (`/api/checkout/bank-transfer`, orden `PENDING_TRANSFER`, reserva atómica de stock, instrucciones bancarias y botón WhatsApp `+57` en `BankTransferConfirmationPage`).
-- [ ] **HU-20** *(D11)* — Panel admin de gestión y filtrado de pedidos.
-- [ ] **HU-21** *(D11)* — Botón `Contactar por WhatsApp` en 1 clic con mensaje dinámico.
+- [x] **HU-19** *(D10–D11)* — Checkout por transferencia bancaria (`/api/checkout/bank-transfer`, orden `PENDING_TRANSFER`, reserva atómica de stock) + módulo `store_settings` (`/admin/configuracion` con envíos por zona, umbral gratis y Pago Contraentrega `/api/checkout/cash-on-delivery`).
+- [x] **HU-20** *(D11)* — Panel admin de gestión y filtrado de pedidos (`/api/admin/orders` + `AdminOrdersPage` con KPIs, búsqueda, filtros y detalle con trazabilidad de webhooks).
+- [x] **HU-21** *(D11)* — Botón `Contactar por WhatsApp` en 1 clic con mensaje dinámico (`buildAdminWhatsAppUrl` usando plantilla configurable o mensaje contextual por estado).
 
 ### Sprint 4 (11 Dic – 13 Dic | Días 12–14)
 - [ ] **HU-22** *(D12)* — Aprobación de transferencias, ciclo logístico, correo al comprador y restauración atómica al cancelar.

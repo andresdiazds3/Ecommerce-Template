@@ -8,9 +8,12 @@ import {
   calculateServerShipping,
   type ShippingRuleInput,
 } from '../../shared/utils/shipping.js';
+import { buildAdminWhatsAppUrl } from '../../shared/utils/whatsapp.js';
 import type { AdminStoreSettings } from '../settings/settings.dto.js';
 import type { SettingsRepository } from '../settings/settings.repository.js';
 import type {
+  AdminOrdersQueryDto,
+  AdminOrdersSummaryCounts,
   CachedCheckoutResponse,
   CachedDirectCheckoutResponse,
   CheckoutItemInputDto,
@@ -128,6 +131,7 @@ export class OrdersService {
   ): Promise<
     Pick<
       AdminStoreSettings,
+      | 'storeName'
       | 'originCity'
       | 'shippingMode'
       | 'flatShippingCop'
@@ -137,6 +141,7 @@ export class OrdersService {
       | 'enableMercadoPago'
       | 'enableBankTransfer'
       | 'enableCashOnDelivery'
+      | 'whatsappMessageTemplate'
     >
   > {
     if (this.settingsRepo) {
@@ -144,6 +149,7 @@ export class OrdersService {
     }
 
     return {
+      storeName: env.STORE_NAME,
       originCity: 'Medellín',
       shippingMode: 'FLAT_NATIONAL',
       flatShippingCop: this.shippingConfig.flatRateCop,
@@ -153,6 +159,7 @@ export class OrdersService {
       enableMercadoPago: true,
       enableBankTransfer: true,
       enableCashOnDelivery: true,
+      whatsappMessageTemplate: null,
     };
   }
 
@@ -850,5 +857,87 @@ export class OrdersService {
     }
 
     return order;
+  }
+
+  /**
+   * Lista paginada y filtrable de pedidos para el panel administrativo (`HU-20` + `HU-21`).
+   * Adjunta a cada pedido el enlace `whatsappUrl` pre-construido con la plantilla activa de la tienda.
+   */
+  async listAdminOrders(query: AdminOrdersQueryDto) {
+    const [settings, { items, total }, groupedCounts] = await Promise.all([
+      this.resolveStoreSettings(),
+      this.ordersRepo.findAllForAdmin(query),
+      this.ordersRepo.getAdminStatusCounts(),
+    ]);
+
+    const counts: AdminOrdersSummaryCounts = {
+      all: 0,
+      pendingTransfer: 0,
+      paid: 0,
+      paidOutOfStock: 0,
+      preparing: 0,
+      shipped: 0,
+    };
+
+    for (const row of groupedCounts) {
+      const count = row._count._all;
+      counts.all += count;
+      if (row.status === 'PENDING_TRANSFER') counts.pendingTransfer = count;
+      if (row.status === 'PAID') counts.paid = count;
+      if (row.status === 'PAID_OUT_OF_STOCK') counts.paidOutOfStock = count;
+      if (row.status === 'PREPARING') counts.preparing = count;
+      if (row.status === 'SHIPPED') counts.shipped = count;
+    }
+
+    const orders = items.map((order) => ({
+      ...order,
+      whatsappUrl: buildAdminWhatsAppUrl({
+        whatsappPhone: order.whatsappPhone,
+        customerName: order.customerName,
+        orderNumber: order.orderNumber,
+        totalCop: order.total,
+        storeName: settings.storeName,
+        status: order.status,
+        paymentMethod: order.paymentMethod,
+        customTemplate: settings.whatsappMessageTemplate,
+      }),
+    }));
+
+    return {
+      orders,
+      counts,
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / query.limit)),
+      },
+    };
+  }
+
+  /** Obtiene el detalle administrativo de un pedido con enlace directo de WhatsApp (`HU-20` + `HU-21`). */
+  async getAdminOrderById(orderId: string) {
+    const [settings, order] = await Promise.all([
+      this.resolveStoreSettings(),
+      this.ordersRepo.findByIdForAdmin(orderId),
+    ]);
+
+    if (!order) {
+      throw AppError.notFound('Pedido no encontrado');
+    }
+
+    return {
+      ...order,
+      whatsappUrl: buildAdminWhatsAppUrl({
+        whatsappPhone: order.whatsappPhone,
+        customerName: order.customerName,
+        orderNumber: order.orderNumber,
+        totalCop: order.total,
+        storeName: settings.storeName,
+        status: order.status,
+        paymentMethod: order.paymentMethod,
+        customTemplate: settings.whatsappMessageTemplate,
+      }),
+    };
   }
 }

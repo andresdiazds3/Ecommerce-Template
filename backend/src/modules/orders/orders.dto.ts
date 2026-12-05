@@ -6,6 +6,31 @@ export const myOrdersQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(10),
 });
 
+export const adminOrdersQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(15),
+  status: z
+    .enum([
+      'PENDING',
+      'PENDING_TRANSFER',
+      'PAID',
+      'PAID_OUT_OF_STOCK',
+      'PREPARING',
+      'SHIPPED',
+      'DELIVERED',
+      'CANCELLED',
+    ])
+    .optional(),
+  paymentMethod: z
+    .enum(['MERCADO_PAGO', 'BANK_TRANSFER', 'CASH_ON_DELIVERY'])
+    .optional(),
+  search: z
+    .string()
+    .transform((val) => cleanSingleLineText(val))
+    .pipe(z.string().max(120))
+    .optional(),
+});
+
 export const orderIdParamSchema = z.object({
   id: z.string().uuid('ID de pedido inválido'),
 });
@@ -161,6 +186,7 @@ export const createMercadoPagoCheckoutSchema = z.object({
 });
 
 export type MyOrdersQueryDto = z.infer<typeof myOrdersQuerySchema>;
+export type AdminOrdersQueryDto = z.infer<typeof adminOrdersQuerySchema>;
 export type CheckoutItemInputDto = z.infer<typeof checkoutItemInputSchema>;
 export type CheckoutQuoteDto = z.infer<typeof checkoutQuoteSchema>;
 export type CreateMercadoPagoCheckoutDto = z.infer<
@@ -281,4 +307,13 @@ export interface PendingOrderWithReservation {
     variantId: string | null;
     quantity: number;
   }>;
+}
+
+export interface AdminOrdersSummaryCounts {
+  all: number;
+  pendingTransfer: number;
+  paid: number;
+  paidOutOfStock: number;
+  preparing: number;
+  shipped: number;
 }

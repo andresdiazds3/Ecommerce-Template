@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { AppError } from '../../shared/errors/AppError.js';
 import {
+  adminOrdersQuerySchema,
   type CheckoutQuoteDto,
   type CreateMercadoPagoCheckoutDto,
   idempotencyKeyHeaderSchema,
@@ -111,6 +112,20 @@ export class OrdersController {
       req.user.id,
       req.user.email,
     );
+    res.status(200).json({ success: true, data: { order } });
+  };
+
+  /** `GET /api/admin/orders` — Listado filtrado y paginado para administradores (HU-20). */
+  listAdminOrders = async (req: Request, res: Response): Promise<void> => {
+    const query = adminOrdersQuerySchema.parse(req.query);
+    const result = await this.ordersService.listAdminOrders(query);
+    res.status(200).json({ success: true, data: result });
+  };
+
+  /** `GET /api/admin/orders/:id` — Detalle completo del pedido para administradores (HU-20). */
+  getAdminOrderById = async (req: Request, res: Response): Promise<void> => {
+    const orderId = String(req.params['id']);
+    const order = await this.ordersService.getAdminOrderById(orderId);
     res.status(200).json({ success: true, data: { order } });
   };
 }

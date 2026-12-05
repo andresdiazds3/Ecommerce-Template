@@ -4,6 +4,7 @@ import { AdminRoute } from '@/app/guards/AdminRoute';
 import { ProtectedRoute } from '@/app/guards/ProtectedRoute';
 import { AboutPage } from '@/features/about/pages/AboutPage';
 import { AdminCategoriesPage } from '@/features/admin/categories/pages/AdminCategoriesPage';
+import { AdminOrdersPage } from '@/features/admin/orders/pages/AdminOrdersPage';
 import { AdminProductsPage } from '@/features/admin/products/pages/AdminProductsPage';
 import { AdminSettingsPage } from '@/features/admin/settings/pages/AdminSettingsPage';
 import { AdminUsersPage } from '@/features/admin/users/pages/AdminUsersPage';
@@ -75,14 +76,7 @@ export const router = createBrowserRouter([
           { path: 'usuarios', element: <AdminUsersPage /> },
           { path: 'categorias', element: <AdminCategoriesPage /> },
           { path: 'productos', element: <AdminProductsPage /> },
-          {
-            path: 'pedidos',
-            element: (
-              <div className="py-8 text-center text-sm text-zinc-600">
-                Gestión de Pedidos — disponible en HU-20.
-              </div>
-            ),
-          },
+          { path: 'pedidos', element: <AdminOrdersPage /> },
           { path: 'configuracion', element: <AdminSettingsPage /> },
         ],
       },
