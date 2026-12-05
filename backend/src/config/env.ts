@@ -1,6 +1,16 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+const optionalNonEmptyString = z.preprocess(
+  (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+  z.string().trim().min(1).optional(),
+);
+
+const optionalEmail = z.preprocess(
+  (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+  z.string().trim().email().optional(),
+);
+
 /**
  * Esquema de validación estricta para las variables de entorno del backend.
  * Si falta una variable crítica o tiene formato inválido, el servidor aborta
@@ -45,6 +55,16 @@ const envSchema = z.object({
   R2_SECRET_ACCESS_KEY: z.string().optional(),
   R2_BUCKET_NAME: z.string().optional(),
   R2_PUBLIC_URL: z.string().optional(),
+
+  // Correo transaccional (RF-21): `console` en local o `ses` para Amazon SES v2
+  EMAIL_PROVIDER: z.enum(['console', 'ses']).default('console'),
+  AWS_SES_REGION: optionalNonEmptyString,
+  AWS_SES_ACCESS_KEY_ID: optionalNonEmptyString,
+  AWS_SES_SECRET_ACCESS_KEY: optionalNonEmptyString,
+  AWS_SES_FROM_EMAIL: optionalEmail,
+  AWS_SES_FROM_NAME: optionalNonEmptyString,
+  AWS_SES_REPLY_TO_EMAIL: optionalEmail,
+  AWS_SES_CONFIGURATION_SET: optionalNonEmptyString,
 });
 
 const parsed = envSchema.safeParse(process.env);
