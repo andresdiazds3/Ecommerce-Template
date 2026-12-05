@@ -10,11 +10,13 @@
 1. **Frontend por comercio:** Se construye una tienda de referencia completa (incluyendo `/nosotros` — *Nuestra Historia*) reutilizando el 100% del backend por cliente y personalizando el frontend por marca.
 2. **Descuentos simples:** Porcentaje (1–99%) o precio promocional directo por producto con interruptor `isOnSale` en 1 clic. Sin cupones complejos en MVP.
 3. **Guest Checkout + `Mis Pedidos`:** Se puede comprar sin cuenta. Al registrarse y verificar el correo (OTP/enlace 15 min), se vinculan automáticamente las compras previas con ese `customerEmail` (lowercase).
-4. **Doble embudo de pago:**
-   - **Mercado Pago Checkout Pro:** Pago online + Webhook HMAC-SHA256 + idempotencia + fallback `PAID_OUT_OF_STOCK`.
-   - **Transferencia Bancaria + WhatsApp:** Orden `PENDING_TRANSFER` con reserva atómica de stock y botón en admin `https://wa.me/{tel}?text={mensaje}` (< 5 s).
-5. **Gobernanza Admin:** Primer `ADMIN` vía `prisma/seed.ts`. Creación/desactivación posterior solo por otro `ADMIN` autenticado (impidiendo desactivar el último admin activo).
-6. **Correos acotados:** Solo verificación de correo, recuperación de contraseña y confirmación de compra **únicamente al comprador** (vía `IEmailProvider`).
+4. **Embudo de pago configurable desde `/admin/configuracion` (`store_settings`):**
+   - **Mercado Pago Checkout Pro (Orders API `/v1/orders`):** Pago online con **reserva atómica temporal de stock de 10 min (`PT10M`)**, liberación instantánea (`0 s`) si el mismo comprador reintenta, anulación de links previos (`POST /v1/orders/{id}/cancel`), limpiador automático de reservas vencidas, Webhook HMAC-SHA256 (`GET /v1/orders/{id}`) + idempotencia y `PAID_OUT_OF_STOCK` únicamente como red de seguridad ante pagos asíncronos tardíos.
+   - **Transferencia Bancaria + WhatsApp:** Orden `PENDING_TRANSFER` con reserva atómica de stock; no se exponen datos bancarios en `.env` ni frontend. El comprador registra su WhatsApp (`+57`) y el admin lo contacta en 1 clic (`https://wa.me/{tel}?text={mensaje}`, < 5 s) usando la plantilla configurable en `/admin/configuracion`.
+   - **Pago Contraentrega (`CASH_ON_DELIVERY`):** Opcional y activable mediante interruptor desde `/admin/configuracion`; reserva stock atómicamente en estado `PENDING`.
+5. **Envíos dinámicos en PostgreSQL (`StoreSettings` — 10 entidades en total):** El comercio configura desde `/admin/configuracion` su ciudad sede, modalidad de envío (`FLAT_NATIONAL`, `LOCAL_AND_NATIONAL` por ciudad sede sin tildes/mayúsculas, o `FREE_ALL`), umbral de envío gratis en COP (`0` = desactivado) y métodos de pago activos (siempre mínimo 1).
+6. **Gobernanza Admin:** Primer `ADMIN` vía `prisma/seed.ts`. Creación/desactivación posterior solo por otro `ADMIN` autenticado (impidiendo desactivar el último admin activo).
+7. **Correos acotados:** Solo verificación de correo, recuperación de contraseña y confirmación de compra **únicamente al comprador** (vía `IEmailProvider`).
 
 ---
 
