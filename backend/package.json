@@ -18,7 +18,7 @@
     "email:test": "tsx scripts/test-ses.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1181.0",
+    "@aws-sdk/client-s3": "^3.1184.0",
     "@aws-sdk/client-sesv2": "^3.1185.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
@@ -47,7 +47,7 @@
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "eslint": "^10.16.0",
-    "globals": "^17.14.0",
+    "globals": "^17.15.0",
     "prisma": "^7.10.1",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
