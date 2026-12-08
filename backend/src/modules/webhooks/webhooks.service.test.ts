@@ -106,6 +106,7 @@ describe('WebhooksService — Mercado Pago HMAC-SHA256 e Idempotencia (HU-16)', 
       sendVerificationOtp: vi.fn(),
       sendPasswordReset: vi.fn(),
       sendOrderConfirmation: vi.fn().mockResolvedValue(undefined),
+      sendAdminNewOrderNotification: vi.fn().mockResolvedValue(undefined),
     };
 
     service = new WebhooksService(
@@ -420,6 +421,8 @@ describe('WebhooksService — Mercado Pago HMAC-SHA256 e Idempotencia (HU-16)', 
         enableCashOnDelivery: false,
         trackInventory: false,
         whatsappMessageTemplate: null,
+        codEmailMessageTemplate: null,
+        orderNotificationEmail: 'dueno@tienda.co',
         updatedAt: new Date(),
       }),
     };
@@ -463,5 +466,13 @@ describe('WebhooksService — Mercado Pago HMAC-SHA256 e Idempotencia (HU-16)', 
       expect.stringContaining('desactivados mientras el pago estaba en curso'),
     );
     expect(emailProvider.sendOrderConfirmation).toHaveBeenCalledTimes(1);
+    expect(emailProvider.sendAdminNewOrderNotification).toHaveBeenCalledWith(
+      'dueno@tienda.co',
+      expect.objectContaining({
+        orderNumber: 'HZ-20261203-AB12CD34',
+        status: 'PAID',
+        paymentMethod: 'MERCADO_PAGO',
+      }),
+    );
   });
 });

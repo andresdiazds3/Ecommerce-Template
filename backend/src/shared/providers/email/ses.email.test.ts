@@ -134,4 +134,53 @@ describe('SesEmailProvider & EmailFactory (RF-21)', () => {
     expect(createEmailProvider('console')).toBeInstanceOf(ConsoleEmailProvider);
     expect(createEmailProvider('ses')).toBeInstanceOf(SesEmailProvider);
   });
+
+  it('interpola mensaje personalizado en Transferencia/Contraentrega y envía alerta al dueño', async () => {
+    await provider.sendOrderConfirmation('cliente@ejemplo.co', {
+      orderNumber: 'HZ-20261208-WPP00001',
+      customerName: 'Laura Gómez',
+      paymentMethod: 'BANK_TRANSFER',
+      total: 120000,
+      customMessage: 'Hola {cliente}, transfiere {total} para el pedido {pedido}.',
+      items: [
+        {
+          productName: 'Chaqueta',
+          variantLabel: 'Negro / M',
+          quantity: 1,
+          lineTotal: 120000,
+        },
+      ],
+    });
+
+    const buyerCmd = sendMock.mock.calls[0]?.[0] as SendEmailCommand;
+    const buyerHtml = buyerCmd.input.Content?.Simple?.Body?.Html?.Data ?? '';
+    expect(buyerHtml).toContain('Hola Laura, transfiere');
+    expect(buyerHtml).toContain('HZ-20261208-WPP00001');
+
+    await provider.sendAdminNewOrderNotification('dueno@tienda.co', {
+      orderNumber: 'HZ-20261208-WPP00001',
+      status: 'PAID_OUT_OF_STOCK',
+      paymentMethod: 'MERCADO_PAGO',
+      customerName: 'Laura Gómez',
+      customerEmail: 'cliente@ejemplo.co',
+      whatsappPhone: '573001234567',
+      shippingCity: 'Medellín',
+      shippingAddress: 'Calle 10 # 20-30',
+      total: 120000,
+      items: [
+        {
+          productName: 'Chaqueta',
+          variantLabel: 'Negro / M',
+          quantity: 1,
+          lineTotal: 120000,
+        },
+      ],
+    });
+
+    const adminCmd = sendMock.mock.calls[1]?.[0] as SendEmailCommand;
+    expect(adminCmd.input.Destination?.ToAddresses).toEqual(['dueno@tienda.co']);
+    expect(adminCmd.input.Content?.Simple?.Subject?.Data).toContain(
+      '[ALERTA SIN STOCK]',
+    );
+  });
 });

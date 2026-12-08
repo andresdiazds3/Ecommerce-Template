@@ -18,6 +18,8 @@ export interface PublicStoreSettings {
 
 export interface AdminStoreSettings extends PublicStoreSettings {
   whatsappMessageTemplate: string | null;
+  codEmailMessageTemplate: string | null;
+  orderNotificationEmail: string | null;
   updatedAt: string;
 }
 
@@ -59,6 +61,15 @@ export const adminSettingsFormSchema = z
     enableCashOnDelivery: z.boolean(),
     trackInventory: z.boolean(),
     whatsappMessageTemplate: z.string().max(500, 'Máximo 500 caracteres'),
+    codEmailMessageTemplate: z.string().max(500, 'Máximo 500 caracteres'),
+    orderNotificationEmail: z
+      .string()
+      .trim()
+      .max(160, 'Máximo 160 caracteres')
+      .refine(
+        (val) => val === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
+        'Ingresa un correo válido o déjalo vacío para desactivar alertas',
+      ),
   })
   .refine(
     (data) =>

@@ -2,7 +2,9 @@ import crypto from 'node:crypto';
 import { env } from '../../config/env.js';
 import type { DbClient } from '../../shared/db/prisma.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import type { IEmailProvider } from '../../shared/providers/email/email.interface.js';
 import type { IPaymentProvider } from '../../shared/providers/payments/payment.interface.js';
+import { sanitizeForLog } from '../../shared/utils/logSanitizer.js';
 import { calculateVariantEffectivePrice } from '../../shared/utils/pricing.js';
 import {
   calculateServerShipping,
@@ -121,6 +123,7 @@ export class OrdersService {
       reservationTtlMs: parseIsoDurationToMs(env.MP_ORDER_EXPIRATION),
     },
     private readonly settingsRepo?: Pick<SettingsRepository, 'getOrCreate'>,
+    private readonly emailProvider?: IEmailProvider,
   ) {
     this.reservationTtlMs =
       shippingConfig.reservationTtlMs ??
@@ -145,6 +148,8 @@ export class OrdersService {
       | 'enableCashOnDelivery'
       | 'trackInventory'
       | 'whatsappMessageTemplate'
+      | 'codEmailMessageTemplate'
+      | 'orderNotificationEmail'
     >
   > {
     if (this.settingsRepo) {
@@ -164,6 +169,8 @@ export class OrdersService {
       enableCashOnDelivery: true,
       trackInventory: true,
       whatsappMessageTemplate: null,
+      codEmailMessageTemplate: null,
+      orderNotificationEmail: null,
     };
   }
 
@@ -644,8 +651,8 @@ export class OrdersService {
 
     await this.releaseExpiredMercadoPagoReservations();
 
-    const { createdOrder, quote } = await this.ordersRepo.withTransaction(
-      async (tx) => {
+    const { createdOrder, quote, activeSettings } =
+      await this.ordersRepo.withTransaction(async (tx) => {
         const settings = await this.resolveStoreSettings(tx);
 
         if (paymentMethod === 'BANK_TRANSFER' && !settings.enableBankTransfer) {
@@ -708,9 +715,70 @@ export class OrdersService {
           tx,
         );
 
-        return { createdOrder: order, quote: evaluated };
+        return { createdOrder: order, quote: evaluated, activeSettings: settings };
       },
     );
+
+    // Notificaciones por correo (comprador + dueño si está configurado) en best-effort fuera de la transacción ACID
+    if (this.emailProvider) {
+      const emailItems = quote.items.map((item) => ({
+        productName: item.productName,
+        variantLabel: item.variantLabel,
+        quantity: item.quantity,
+        lineTotal: item.lineTotal,
+      }));
+      const customMessage =
+        paymentMethod === 'BANK_TRANSFER'
+          ? activeSettings.whatsappMessageTemplate
+          : activeSettings.codEmailMessageTemplate;
+
+      const emailTasks: Array<Promise<void>> = [
+        this.emailProvider
+          .sendOrderConfirmation(normalizedEmail, {
+            orderNumber: createdOrder.orderNumber,
+            customerName: dto.customerName,
+            paymentMethod,
+            total: quote.summary.total,
+            items: emailItems,
+            customMessage,
+            storeName: activeSettings.storeName,
+          })
+          .catch((emailError: unknown) => {
+            console.error(
+              `[ORDER EMAIL WARN] order=${sanitizeForLog(createdOrder.orderNumber, 40)} msg=${sanitizeForLog(emailError)}`,
+            );
+          }),
+      ];
+
+      if (activeSettings.orderNotificationEmail) {
+        emailTasks.push(
+          this.emailProvider
+            .sendAdminNewOrderNotification(
+              activeSettings.orderNotificationEmail,
+              {
+                orderNumber: createdOrder.orderNumber,
+                status: createdOrder.status,
+                paymentMethod,
+                customerName: dto.customerName,
+                customerEmail: normalizedEmail,
+                whatsappPhone: dto.whatsappPhone,
+                shippingCity: dto.shippingCity,
+                shippingAddress: dto.shippingAddress,
+                total: quote.summary.total,
+                items: emailItems,
+                storeName: activeSettings.storeName,
+              },
+            )
+            .catch((emailError: unknown) => {
+              console.error(
+                `[ADMIN ORDER EMAIL WARN] order=${sanitizeForLog(createdOrder.orderNumber, 40)} msg=${sanitizeForLog(emailError)}`,
+              );
+            }),
+        );
+      }
+
+      await Promise.all(emailTasks);
+    }
 
     return {
       orderId: createdOrder.id,

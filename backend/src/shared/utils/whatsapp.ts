@@ -15,6 +15,25 @@ export interface AdminWhatsAppMessageInput {
 }
 
 /**
+ * Interpola de forma segura las variables `{cliente}`, `{pedido}` y `{total}` en
+ * plantillas configurables de WhatsApp o correo (reemplazo literal sin expresiones dinámicas).
+ */
+export function renderOrderMessageTemplate(
+  template: string,
+  vars: { customerName: string; orderNumber: string; totalCop: number },
+): string {
+  const formattedTotal = `$${Math.round(vars.totalCop).toLocaleString('es-CO')} COP`;
+  const firstName =
+    vars.customerName.trim().split(/\s+/)[0] || vars.customerName.trim();
+
+  return template
+    .trim()
+    .replaceAll('{cliente}', firstName)
+    .replaceAll('{pedido}', vars.orderNumber)
+    .replaceAll('{total}', formattedTotal);
+}
+
+/**
  * Construye el enlace oficial `https://wa.me/{tel}?text={mensaje}` para contactar
  * al comprador en 1 clic (< 5 s) desde el panel administrativo (HU-21 / RF-15).
  *
@@ -31,10 +50,11 @@ export function buildAdminWhatsAppUrl(input: AdminWhatsAppMessageInput): string 
   const trimmedTemplate = input.customTemplate?.trim();
 
   if (trimmedTemplate) {
-    message = trimmedTemplate
-      .replaceAll('{cliente}', firstName)
-      .replaceAll('{pedido}', input.orderNumber)
-      .replaceAll('{total}', formattedTotal);
+    message = renderOrderMessageTemplate(trimmedTemplate, {
+      customerName: input.customerName,
+      orderNumber: input.orderNumber,
+      totalCop: input.totalCop,
+    });
   } else if (input.status === 'PENDING_TRANSFER') {
     message = `Hola ${firstName}, te escribimos de ${input.storeName} sobre tu pedido ${input.orderNumber} por ${formattedTotal}. Tus unidades ya están reservadas; te compartimos nuestros datos para realizar la transferencia y confirmar tu envío:`;
   } else if (input.status === 'PAID_OUT_OF_STOCK') {

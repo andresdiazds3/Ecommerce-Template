@@ -37,6 +37,8 @@ describe('SettingsService & DTO — Configuración comercial de tienda', () => {
         enableCashOnDelivery: true,
         trackInventory: false,
         whatsappMessageTemplate: 'Plantilla privada admin',
+        codEmailMessageTemplate: 'Plantilla privada COD',
+        orderNotificationEmail: 'dueno@tienda.co',
         updatedAt: new Date(),
       }),
       update: vi.fn(),
@@ -50,6 +52,12 @@ describe('SettingsService & DTO — Configuración comercial de tienda', () => {
     expect(pub.localCityShippingCop).toBe(7000);
     expect(
       Object.prototype.hasOwnProperty.call(pub, 'whatsappMessageTemplate'),
+    ).toBe(false);
+    expect(
+      Object.prototype.hasOwnProperty.call(pub, 'codEmailMessageTemplate'),
+    ).toBe(false);
+    expect(
+      Object.prototype.hasOwnProperty.call(pub, 'orderNotificationEmail'),
     ).toBe(false);
   });
 });

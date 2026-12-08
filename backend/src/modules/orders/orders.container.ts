@@ -1,3 +1,4 @@
+import { emailProvider } from '../../shared/providers/email/email.factory.js';
 import { MercadoPagoPaymentProvider } from '../../shared/providers/payments/mercadopago.payment.js';
 import { settingsRepository } from '../settings/settings.container.js';
 import { OrdersController } from './orders.controller.js';
@@ -11,6 +12,7 @@ export const ordersService = new OrdersService(
   paymentProvider,
   undefined,
   settingsRepository,
+  emailProvider,
 );
 
 export const ordersController = new OrdersController(ordersService);

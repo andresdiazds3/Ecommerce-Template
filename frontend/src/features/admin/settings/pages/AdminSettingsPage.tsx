@@ -49,6 +49,8 @@ export function AdminSettingsPage() {
   const [enableCashOnDelivery, setEnableCashOnDelivery] = useState(false);
   const [trackInventory, setTrackInventory] = useState(true);
   const [whatsappMessageTemplate, setWhatsappMessageTemplate] = useState('');
+  const [codEmailMessageTemplate, setCodEmailMessageTemplate] = useState('');
+  const [orderNotificationEmail, setOrderNotificationEmail] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -68,6 +70,8 @@ export function AdminSettingsPage() {
         setEnableCashOnDelivery(settings.enableCashOnDelivery);
         setTrackInventory(settings.trackInventory);
         setWhatsappMessageTemplate(settings.whatsappMessageTemplate ?? '');
+        setCodEmailMessageTemplate(settings.codEmailMessageTemplate ?? '');
+        setOrderNotificationEmail(settings.orderNotificationEmail ?? '');
         setLoadError(null);
       })
       .catch((error) => {
@@ -102,6 +106,8 @@ export function AdminSettingsPage() {
       enableCashOnDelivery,
       trackInventory,
       whatsappMessageTemplate,
+      codEmailMessageTemplate,
+      orderNotificationEmail,
     });
 
     if (!parsed.success) {
@@ -128,6 +134,8 @@ export function AdminSettingsPage() {
       setEnableCashOnDelivery(updated.enableCashOnDelivery);
       setTrackInventory(updated.trackInventory);
       setWhatsappMessageTemplate(updated.whatsappMessageTemplate ?? '');
+      setCodEmailMessageTemplate(updated.codEmailMessageTemplate ?? '');
+      setOrderNotificationEmail(updated.orderNotificationEmail ?? '');
       setSaveSuccess(
         'Configuración guardada. Los cambios ya aplican en tiempo real en el checkout.',
       );
@@ -417,17 +425,17 @@ export function AdminSettingsPage() {
           </div>
         </Card>
 
-        {/* 5. Plantilla opcional de WhatsApp (usada en HU-21) */}
+        {/* 5. Mensajes personalizados y notificaciones por correo */}
         <Card elevation="low" padding={5} width="100%">
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div>
               <h2 className="text-base font-semibold text-zinc-950">
-                5. Mensaje predeterminado de WhatsApp (opcional)
+                5. Correos y mensajes personalizados (opcional)
               </h2>
               <p className="text-xs text-zinc-500">
-                Personaliza el mensaje que se abrirá al pulsar{' '}
-                <em>Contactar por WhatsApp</em> desde la gestión de pedidos.
-                Variables disponibles:{' '}
+                Configura el correo donde quieres recibir alertas de nuevos
+                pedidos y personaliza los mensajes enviados al comprador.
+                Variables disponibles en plantillas:{' '}
                 <code className="rounded bg-zinc-100 px-1 py-0.5 font-mono text-[11px]">
                   {'{cliente}'}
                 </code>
@@ -442,29 +450,78 @@ export function AdminSettingsPage() {
                 .
               </p>
             </div>
-            <TextArea
-              label="Plantilla de mensaje"
-              isLabelHidden
-              htmlName="whatsappMessageTemplate"
+
+            <Divider />
+
+            <FormField
+              label="Correo para recibir alertas de nuevos pedidos"
+              name="orderNotificationEmail"
+              type="email"
               isOptional
-              rows={3}
-              size="lg"
-              width="100%"
-              maxLength={500}
-              htmlMaxLength={500}
-              value={whatsappMessageTemplate}
-              onChange={(val) => setWhatsappMessageTemplate(val)}
-              placeholder="Ej. Hola {cliente}, recibimos tu pedido {pedido} por {total}. Puedes transferir a nuestra cuenta Bancolombia..."
+              value={orderNotificationEmail}
+              onChange={setOrderNotificationEmail}
+              error={fieldErrors.orderNotificationEmail}
+              placeholder="Ej. ventas@tutienda.com (vacío = sin alertas por correo)"
               isDisabled={isSaving}
-              status={
-                fieldErrors.whatsappMessageTemplate
-                  ? {
-                      type: 'error',
-                      message: fieldErrors.whatsappMessageTemplate,
-                    }
-                  : undefined
-              }
             />
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-zinc-700">
+                Mensaje de Transferencia Bancaria (WhatsApp y correo al comprador)
+              </p>
+              <TextArea
+                label="Plantilla de mensaje transferencia"
+                isLabelHidden
+                htmlName="whatsappMessageTemplate"
+                isOptional
+                rows={3}
+                size="lg"
+                width="100%"
+                maxLength={500}
+                htmlMaxLength={500}
+                value={whatsappMessageTemplate}
+                onChange={(val) => setWhatsappMessageTemplate(val)}
+                placeholder="Ej. Hola {cliente}, recibimos tu pedido {pedido} por {total}. Te escribiremos a tu WhatsApp para enviarte los datos de transferencia..."
+                isDisabled={isSaving}
+                status={
+                  fieldErrors.whatsappMessageTemplate
+                    ? {
+                        type: 'error',
+                        message: fieldErrors.whatsappMessageTemplate,
+                      }
+                    : undefined
+                }
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-zinc-700">
+                Mensaje de correo para Pago Contraentrega
+              </p>
+              <TextArea
+                label="Plantilla de mensaje contraentrega"
+                isLabelHidden
+                htmlName="codEmailMessageTemplate"
+                isOptional
+                rows={3}
+                size="lg"
+                width="100%"
+                maxLength={500}
+                htmlMaxLength={500}
+                value={codEmailMessageTemplate}
+                onChange={(val) => setCodEmailMessageTemplate(val)}
+                placeholder="Ej. Hola {cliente}, confirmamos tu pedido contraentrega {pedido}. Pagarás {total} al recibirlo en tu dirección..."
+                isDisabled={isSaving}
+                status={
+                  fieldErrors.codEmailMessageTemplate
+                    ? {
+                        type: 'error',
+                        message: fieldErrors.codEmailMessageTemplate,
+                      }
+                    : undefined
+                }
+              />
+            </div>
           </div>
         </Card>
 

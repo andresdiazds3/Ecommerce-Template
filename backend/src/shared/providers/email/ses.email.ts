@@ -7,8 +7,13 @@ import {
 import { env } from '../../../config/env.js';
 import { AppError } from '../../errors/AppError.js';
 import { sanitizeForLog } from '../../utils/logSanitizer.js';
-import type { IEmailProvider, OrderEmailData } from './email.interface.js';
+import type {
+  AdminNewOrderEmailData,
+  IEmailProvider,
+  OrderEmailData,
+} from './email.interface.js';
 import {
+  buildAdminNewOrderEmail,
   buildOrderConfirmationEmail,
   buildPasswordResetEmail,
   buildVerificationOtpEmail,
@@ -188,5 +193,16 @@ export class SesEmailProvider implements IEmailProvider {
       data,
     });
     await this.dispatch(to, template, 'ORDER_CONFIRMATION');
+  }
+
+  async sendAdminNewOrderNotification(
+    to: string,
+    data: AdminNewOrderEmailData,
+  ): Promise<void> {
+    const template = buildAdminNewOrderEmail({
+      storeName: this.config.storeName ?? 'Horizon Commerce',
+      data,
+    });
+    await this.dispatch(to, template, 'ADMIN_NEW_ORDER');
   }
 }

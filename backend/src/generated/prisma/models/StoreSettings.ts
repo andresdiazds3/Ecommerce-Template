@@ -54,6 +54,8 @@ export type StoreSettingsMinAggregateOutputType = {
   enableCashOnDelivery: boolean | null
   trackInventory: boolean | null
   whatsappMessageTemplate: string | null
+  codEmailMessageTemplate: string | null
+  orderNotificationEmail: string | null
   updatedAt: Date | null
 }
 
@@ -71,6 +73,8 @@ export type StoreSettingsMaxAggregateOutputType = {
   enableCashOnDelivery: boolean | null
   trackInventory: boolean | null
   whatsappMessageTemplate: string | null
+  codEmailMessageTemplate: string | null
+  orderNotificationEmail: string | null
   updatedAt: Date | null
 }
 
@@ -88,6 +92,8 @@ export type StoreSettingsCountAggregateOutputType = {
   enableCashOnDelivery: number
   trackInventory: number
   whatsappMessageTemplate: number
+  codEmailMessageTemplate: number
+  orderNotificationEmail: number
   updatedAt: number
   _all: number
 }
@@ -121,6 +127,8 @@ export type StoreSettingsMinAggregateInputType = {
   enableCashOnDelivery?: true
   trackInventory?: true
   whatsappMessageTemplate?: true
+  codEmailMessageTemplate?: true
+  orderNotificationEmail?: true
   updatedAt?: true
 }
 
@@ -138,6 +146,8 @@ export type StoreSettingsMaxAggregateInputType = {
   enableCashOnDelivery?: true
   trackInventory?: true
   whatsappMessageTemplate?: true
+  codEmailMessageTemplate?: true
+  orderNotificationEmail?: true
   updatedAt?: true
 }
 
@@ -155,6 +165,8 @@ export type StoreSettingsCountAggregateInputType = {
   enableCashOnDelivery?: true
   trackInventory?: true
   whatsappMessageTemplate?: true
+  codEmailMessageTemplate?: true
+  orderNotificationEmail?: true
   updatedAt?: true
   _all?: true
 }
@@ -259,6 +271,8 @@ export type StoreSettingsGroupByOutputType = {
   enableCashOnDelivery: boolean
   trackInventory: boolean
   whatsappMessageTemplate: string | null
+  codEmailMessageTemplate: string | null
+  orderNotificationEmail: string | null
   updatedAt: Date
   _count: StoreSettingsCountAggregateOutputType | null
   _avg: StoreSettingsAvgAggregateOutputType | null
@@ -299,6 +313,8 @@ export type StoreSettingsWhereInput = {
   enableCashOnDelivery?: Prisma.BoolFilter<"StoreSettings"> | boolean
   trackInventory?: Prisma.BoolFilter<"StoreSettings"> | boolean
   whatsappMessageTemplate?: Prisma.StringNullableFilter<"StoreSettings"> | string | null
+  codEmailMessageTemplate?: Prisma.StringNullableFilter<"StoreSettings"> | string | null
+  orderNotificationEmail?: Prisma.StringNullableFilter<"StoreSettings"> | string | null
   updatedAt?: Prisma.DateTimeFilter<"StoreSettings"> | Date | string
 }
 
@@ -316,6 +332,8 @@ export type StoreSettingsOrderByWithRelationInput = {
   enableCashOnDelivery?: Prisma.SortOrder
   trackInventory?: Prisma.SortOrder
   whatsappMessageTemplate?: Prisma.SortOrderInput | Prisma.SortOrder
+  codEmailMessageTemplate?: Prisma.SortOrderInput | Prisma.SortOrder
+  orderNotificationEmail?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -336,6 +354,8 @@ export type StoreSettingsWhereUniqueInput = Prisma.AtLeast<{
   enableCashOnDelivery?: Prisma.BoolFilter<"StoreSettings"> | boolean
   trackInventory?: Prisma.BoolFilter<"StoreSettings"> | boolean
   whatsappMessageTemplate?: Prisma.StringNullableFilter<"StoreSettings"> | string | null
+  codEmailMessageTemplate?: Prisma.StringNullableFilter<"StoreSettings"> | string | null
+  orderNotificationEmail?: Prisma.StringNullableFilter<"StoreSettings"> | string | null
   updatedAt?: Prisma.DateTimeFilter<"StoreSettings"> | Date | string
 }, "id">
 
@@ -353,6 +373,8 @@ export type StoreSettingsOrderByWithAggregationInput = {
   enableCashOnDelivery?: Prisma.SortOrder
   trackInventory?: Prisma.SortOrder
   whatsappMessageTemplate?: Prisma.SortOrderInput | Prisma.SortOrder
+  codEmailMessageTemplate?: Prisma.SortOrderInput | Prisma.SortOrder
+  orderNotificationEmail?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.StoreSettingsCountOrderByAggregateInput
   _avg?: Prisma.StoreSettingsAvgOrderByAggregateInput
@@ -378,6 +400,8 @@ export type StoreSettingsScalarWhereWithAggregatesInput = {
   enableCashOnDelivery?: Prisma.BoolWithAggregatesFilter<"StoreSettings"> | boolean
   trackInventory?: Prisma.BoolWithAggregatesFilter<"StoreSettings"> | boolean
   whatsappMessageTemplate?: Prisma.StringNullableWithAggregatesFilter<"StoreSettings"> | string | null
+  codEmailMessageTemplate?: Prisma.StringNullableWithAggregatesFilter<"StoreSettings"> | string | null
+  orderNotificationEmail?: Prisma.StringNullableWithAggregatesFilter<"StoreSettings"> | string | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"StoreSettings"> | Date | string
 }
 
@@ -395,6 +419,8 @@ export type StoreSettingsCreateInput = {
   enableCashOnDelivery?: boolean
   trackInventory?: boolean
   whatsappMessageTemplate?: string | null
+  codEmailMessageTemplate?: string | null
+  orderNotificationEmail?: string | null
   updatedAt?: Date | string
 }
 
@@ -412,6 +438,8 @@ export type StoreSettingsUncheckedCreateInput = {
   enableCashOnDelivery?: boolean
   trackInventory?: boolean
   whatsappMessageTemplate?: string | null
+  codEmailMessageTemplate?: string | null
+  orderNotificationEmail?: string | null
   updatedAt?: Date | string
 }
 
@@ -429,6 +457,8 @@ export type StoreSettingsUpdateInput = {
   enableCashOnDelivery?: Prisma.BoolFieldUpdateOperationsInput | boolean
   trackInventory?: Prisma.BoolFieldUpdateOperationsInput | boolean
   whatsappMessageTemplate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  codEmailMessageTemplate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  orderNotificationEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -446,6 +476,8 @@ export type StoreSettingsUncheckedUpdateInput = {
   enableCashOnDelivery?: Prisma.BoolFieldUpdateOperationsInput | boolean
   trackInventory?: Prisma.BoolFieldUpdateOperationsInput | boolean
   whatsappMessageTemplate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  codEmailMessageTemplate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  orderNotificationEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -463,6 +495,8 @@ export type StoreSettingsCreateManyInput = {
   enableCashOnDelivery?: boolean
   trackInventory?: boolean
   whatsappMessageTemplate?: string | null
+  codEmailMessageTemplate?: string | null
+  orderNotificationEmail?: string | null
   updatedAt?: Date | string
 }
 
@@ -480,6 +514,8 @@ export type StoreSettingsUpdateManyMutationInput = {
   enableCashOnDelivery?: Prisma.BoolFieldUpdateOperationsInput | boolean
   trackInventory?: Prisma.BoolFieldUpdateOperationsInput | boolean
   whatsappMessageTemplate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  codEmailMessageTemplate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  orderNotificationEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -497,6 +533,8 @@ export type StoreSettingsUncheckedUpdateManyInput = {
   enableCashOnDelivery?: Prisma.BoolFieldUpdateOperationsInput | boolean
   trackInventory?: Prisma.BoolFieldUpdateOperationsInput | boolean
   whatsappMessageTemplate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  codEmailMessageTemplate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  orderNotificationEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -514,6 +552,8 @@ export type StoreSettingsCountOrderByAggregateInput = {
   enableCashOnDelivery?: Prisma.SortOrder
   trackInventory?: Prisma.SortOrder
   whatsappMessageTemplate?: Prisma.SortOrder
+  codEmailMessageTemplate?: Prisma.SortOrder
+  orderNotificationEmail?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -538,6 +578,8 @@ export type StoreSettingsMaxOrderByAggregateInput = {
   enableCashOnDelivery?: Prisma.SortOrder
   trackInventory?: Prisma.SortOrder
   whatsappMessageTemplate?: Prisma.SortOrder
+  codEmailMessageTemplate?: Prisma.SortOrder
+  orderNotificationEmail?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -555,6 +597,8 @@ export type StoreSettingsMinOrderByAggregateInput = {
   enableCashOnDelivery?: Prisma.SortOrder
   trackInventory?: Prisma.SortOrder
   whatsappMessageTemplate?: Prisma.SortOrder
+  codEmailMessageTemplate?: Prisma.SortOrder
+  orderNotificationEmail?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -585,6 +629,8 @@ export type StoreSettingsSelect<ExtArgs extends runtime.Types.Extensions.Interna
   enableCashOnDelivery?: boolean
   trackInventory?: boolean
   whatsappMessageTemplate?: boolean
+  codEmailMessageTemplate?: boolean
+  orderNotificationEmail?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["storeSettings"]>
 
@@ -602,6 +648,8 @@ export type StoreSettingsSelectCreateManyAndReturn<ExtArgs extends runtime.Types
   enableCashOnDelivery?: boolean
   trackInventory?: boolean
   whatsappMessageTemplate?: boolean
+  codEmailMessageTemplate?: boolean
+  orderNotificationEmail?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["storeSettings"]>
 
@@ -619,6 +667,8 @@ export type StoreSettingsSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
   enableCashOnDelivery?: boolean
   trackInventory?: boolean
   whatsappMessageTemplate?: boolean
+  codEmailMessageTemplate?: boolean
+  orderNotificationEmail?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["storeSettings"]>
 
@@ -636,10 +686,12 @@ export type StoreSettingsSelectScalar = {
   enableCashOnDelivery?: boolean
   trackInventory?: boolean
   whatsappMessageTemplate?: boolean
+  codEmailMessageTemplate?: boolean
+  orderNotificationEmail?: boolean
   updatedAt?: boolean
 }
 
-export type StoreSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "storeName" | "originCity" | "shippingMode" | "flatShippingCop" | "localCityShippingCop" | "nationalShippingCop" | "freeShippingThresholdCop" | "enableMercadoPago" | "enableBankTransfer" | "enableCashOnDelivery" | "trackInventory" | "whatsappMessageTemplate" | "updatedAt", ExtArgs["result"]["storeSettings"]>
+export type StoreSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "storeName" | "originCity" | "shippingMode" | "flatShippingCop" | "localCityShippingCop" | "nationalShippingCop" | "freeShippingThresholdCop" | "enableMercadoPago" | "enableBankTransfer" | "enableCashOnDelivery" | "trackInventory" | "whatsappMessageTemplate" | "codEmailMessageTemplate" | "orderNotificationEmail" | "updatedAt", ExtArgs["result"]["storeSettings"]>
 
 export type $StoreSettingsPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "StoreSettings"
@@ -658,6 +710,8 @@ export type $StoreSettingsPayload<ExtArgs extends runtime.Types.Extensions.Inter
     enableCashOnDelivery: boolean
     trackInventory: boolean
     whatsappMessageTemplate: string | null
+    codEmailMessageTemplate: string | null
+    orderNotificationEmail: string | null
     updatedAt: Date
   }, ExtArgs["result"]["storeSettings"]>
   composites: {}
@@ -1095,6 +1149,8 @@ export interface StoreSettingsFieldRefs {
   readonly enableCashOnDelivery: Prisma.FieldRef<"StoreSettings", 'Boolean'>
   readonly trackInventory: Prisma.FieldRef<"StoreSettings", 'Boolean'>
   readonly whatsappMessageTemplate: Prisma.FieldRef<"StoreSettings", 'String'>
+  readonly codEmailMessageTemplate: Prisma.FieldRef<"StoreSettings", 'String'>
+  readonly orderNotificationEmail: Prisma.FieldRef<"StoreSettings", 'String'>
   readonly updatedAt: Prisma.FieldRef<"StoreSettings", 'DateTime'>
 }
     

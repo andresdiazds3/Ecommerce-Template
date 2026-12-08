@@ -1,6 +1,10 @@
 import { env } from '../../../config/env.js';
 import { sanitizeForLog } from '../../utils/logSanitizer.js';
-import type { IEmailProvider, OrderEmailData } from './email.interface.js';
+import type {
+  AdminNewOrderEmailData,
+  IEmailProvider,
+  OrderEmailData,
+} from './email.interface.js';
 
 /**
  * Implementación de desarrollo para correos transaccionales.
@@ -33,7 +37,17 @@ export class ConsoleEmailProvider implements IEmailProvider {
   async sendOrderConfirmation(to: string, data: OrderEmailData): Promise<void> {
     if (env.NODE_ENV !== 'development') return;
     console.info(
-      `[EMAIL:ORDER_CONFIRMATION] Para: ${sanitizeForLog(to, 120)} | Orden: ${sanitizeForLog(data.orderNumber, 40)} | Total: $${data.total} COP`,
+      `[EMAIL:ORDER_CONFIRMATION] Para: ${sanitizeForLog(to, 120)} | Orden: ${sanitizeForLog(data.orderNumber, 40)} | Método: ${sanitizeForLog(data.paymentMethod, 24)} | Total: $${data.total} COP`,
+    );
+  }
+
+  async sendAdminNewOrderNotification(
+    to: string,
+    data: AdminNewOrderEmailData,
+  ): Promise<void> {
+    if (env.NODE_ENV !== 'development') return;
+    console.info(
+      `[EMAIL:ADMIN_NEW_ORDER] Para: ${sanitizeForLog(to, 120)} | Orden: ${sanitizeForLog(data.orderNumber, 40)} | Estado: ${sanitizeForLog(data.status, 24)} | Total: $${data.total} COP`,
     );
   }
 }

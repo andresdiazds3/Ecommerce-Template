@@ -877,4 +877,77 @@ describe('OrdersService — Mis Pedidos (HU-14) y Reserva Atómica Temporal (HU-
     expect(quote.items[1]?.hasActiveDiscount).toBe(false);
     expect(quote.summary.subtotalFinal).toBe(72250 + 85000);
   });
+
+  it('envía correo personalizado al comprador y alerta al dueño en Transferencia/Contraentrega sin fallar si SES falla', async () => {
+    const settingsRepoMock = {
+      getOrCreate: vi.fn().mockResolvedValue({
+        storeName: 'Horizon',
+        originCity: 'Medellín',
+        shippingMode: 'FLAT_NATIONAL',
+        flatShippingCop: 15000,
+        localCityShippingCop: 8000,
+        nationalShippingCop: 15000,
+        freeShippingThresholdCop: 200000,
+        enableMercadoPago: true,
+        enableBankTransfer: true,
+        enableCashOnDelivery: true,
+        trackInventory: false,
+        whatsappMessageTemplate: 'Hola {cliente}, paga por Nequi tu pedido {pedido}.',
+        codEmailMessageTemplate: 'Hola {cliente}, ten listo {total} al recibir {pedido}.',
+        orderNotificationEmail: 'dueno@tienda.co',
+        updatedAt: new Date(),
+      }),
+    };
+    const emailProviderMock = {
+      sendVerificationOtp: vi.fn().mockResolvedValue(undefined),
+      sendPasswordReset: vi.fn().mockResolvedValue(undefined),
+      sendOrderConfirmation: vi.fn().mockResolvedValue(undefined),
+      sendAdminNewOrderNotification: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('SES transient error')),
+    };
+
+    const emailOrdersService = new OrdersService(
+      ordersRepo as unknown as OrdersRepository,
+      paymentProvider as unknown as IPaymentProvider,
+      undefined,
+      settingsRepoMock,
+      emailProviderMock,
+    );
+
+    ordersRepo.findVariantsForCheckout.mockResolvedValueOnce([buildDbVariant()]);
+    ordersRepo.createPendingOrder.mockResolvedValueOnce({
+      id: 'ord-cod-email-1',
+      orderNumber: 'HZ-20261208-COD00001',
+      status: 'PENDING',
+      total: 87250,
+      createdAt: new Date(),
+    });
+
+    const result = await emailOrdersService.createCashOnDeliveryCheckout({
+      customerName: 'Laura Gómez',
+      customerEmail: 'laura@ejemplo.co',
+      whatsappPhone: '573001234567',
+      shippingAddress: 'Calle 10 # 20-30',
+      shippingCity: 'Bogotá',
+      shippingNotes: null,
+      items: [{ variantId: VARIANT_ID_1, quantity: 1 }],
+    });
+
+    expect(result.orderNumber).toBe('HZ-20261208-COD00001');
+    expect(emailProviderMock.sendOrderConfirmation).toHaveBeenCalledWith(
+      'laura@ejemplo.co',
+      expect.objectContaining({
+        paymentMethod: 'CASH_ON_DELIVERY',
+        customMessage: 'Hola {cliente}, ten listo {total} al recibir {pedido}.',
+      }),
+    );
+    expect(emailProviderMock.sendAdminNewOrderNotification).toHaveBeenCalledWith(
+      'dueno@tienda.co',
+      expect.objectContaining({
+        orderNumber: 'HZ-20261208-COD00001',
+        paymentMethod: 'CASH_ON_DELIVERY',
+      }),
+    );
+  });
 });

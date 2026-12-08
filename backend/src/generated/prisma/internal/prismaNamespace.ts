@@ -1369,6 +1369,8 @@ export const StoreSettingsScalarFieldEnum = {
   enableCashOnDelivery: 'enableCashOnDelivery',
   trackInventory: 'trackInventory',
   whatsappMessageTemplate: 'whatsappMessageTemplate',
+  codEmailMessageTemplate: 'codEmailMessageTemplate',
+  orderNotificationEmail: 'orderNotificationEmail',
   updatedAt: 'updatedAt'
 } as const
 

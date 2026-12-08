@@ -237,6 +237,8 @@ model StoreSettings {
   enableCashOnDelivery     Boolean      @default(false) @map("enable_cash_on_delivery")
   trackInventory           Boolean      @default(true) @map("track_inventory")
   whatsappMessageTemplate  String?      @map("whatsapp_message_template")
+  codEmailMessageTemplate  String?      @map("cod_email_message_template")
+  orderNotificationEmail   String?      @map("order_notification_email")
   updatedAt                DateTime     @updatedAt @map("updated_at")
 
   @@map("store_settings")

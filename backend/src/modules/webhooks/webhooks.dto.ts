@@ -48,6 +48,9 @@ export interface WebhookOrderRecord {
   orderNumber: string;
   customerName: string;
   customerEmail: string;
+  whatsappPhone?: string;
+  shippingAddress?: string;
+  shippingCity?: string;
   status: OrderStatus;
   total: number;
   stockDeducted: boolean;

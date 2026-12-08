@@ -16,7 +16,7 @@
    - **Pago Contraentrega (`CASH_ON_DELIVERY`):** Opcional y activable mediante interruptor desde `/admin/configuracion`; reserva stock atómicamente en estado `PENDING`.
 5. **Envíos dinámicos en PostgreSQL (`StoreSettings` — 10 entidades en total):** El comercio configura desde `/admin/configuracion` su ciudad sede, modalidad de envío (`FLAT_NATIONAL`, `LOCAL_AND_NATIONAL` por ciudad sede sin tildes/mayúsculas, o `FREE_ALL`), umbral de envío gratis en COP (`0` = desactivado) y métodos de pago activos (siempre mínimo 1).
 6. **Gobernanza Admin:** Primer `ADMIN` vía `prisma/seed.ts`. Creación/desactivación posterior solo por otro `ADMIN` autenticado (impidiendo desactivar el último admin activo).
-7. **Correos acotados:** Solo verificación de correo, recuperación de contraseña y confirmación de compra **únicamente al comprador** (vía `IEmailProvider`).
+7. **Correos transaccionales (Amazon SES v2 / `IEmailProvider`):** Verificación OTP, recuperación de contraseña, confirmación de compra al comprador para cualquier método (Mercado Pago al acreditar `PAID`; Transferencia y Contraentrega al crear el pedido con plantillas editables desde `/admin/configuracion`) y alerta opcional al correo principal del dueño (`orderNotificationEmail`). No se reenvían correos al marcar pagos/entregas posteriores de transferencia o contraentrega.
 
 ---
 

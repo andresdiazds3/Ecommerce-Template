@@ -55,6 +55,7 @@ describe('AuthService (HU-03 & HU-04)', () => {
       sendVerificationOtp: vi.fn().mockResolvedValue(undefined),
       sendPasswordReset: vi.fn().mockResolvedValue(undefined),
       sendOrderConfirmation: vi.fn().mockResolvedValue(undefined),
+      sendAdminNewOrderNotification: vi.fn().mockResolvedValue(undefined),
     };
 
     authService = new AuthService(

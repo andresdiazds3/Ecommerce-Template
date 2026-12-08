@@ -4,6 +4,32 @@ import { cleanSingleLineText } from '../orders/orders.dto.js';
 
 const MAX_SHIPPING_COP = 50_000_000;
 
+const optionalTemplateText = (label: string) =>
+  z.preprocess(
+    (val) => {
+      if (typeof val !== 'string') return null;
+      const trimmed = val.trim();
+      return trimmed.length > 0 ? trimmed : null;
+    },
+    z
+      .string()
+      .max(500, `${label} no puede superar 500 caracteres`)
+      .nullable(),
+  );
+
+const optionalNotificationEmail = z.preprocess(
+  (val) => {
+    if (typeof val !== 'string') return null;
+    const trimmed = val.trim().toLowerCase();
+    return trimmed.length > 0 ? trimmed : null;
+  },
+  z
+    .string()
+    .email('Ingresa un correo válido para notificaciones de pedidos')
+    .max(160, 'El correo no puede superar 160 caracteres')
+    .nullable(),
+);
+
 export const updateStoreSettingsSchema = z
   .object({
     storeName: z
@@ -49,17 +75,11 @@ export const updateStoreSettingsSchema = z
     enableBankTransfer: z.boolean(),
     enableCashOnDelivery: z.boolean(),
     trackInventory: z.boolean().default(true),
-    whatsappMessageTemplate: z.preprocess(
-      (val) => {
-        if (typeof val !== 'string') return null;
-        const trimmed = val.trim();
-        return trimmed.length > 0 ? trimmed : null;
-      },
-      z
-        .string()
-        .max(500, 'La plantilla de WhatsApp no puede superar 500 caracteres')
-        .nullable(),
-    ),
+    whatsappMessageTemplate: optionalTemplateText('La plantilla de WhatsApp'),
+    codEmailMessageTemplate: optionalTemplateText(
+      'La plantilla de correo contraentrega',
+    ).optional().default(null),
+    orderNotificationEmail: optionalNotificationEmail.optional().default(null),
   })
   .refine(
     (data) =>
@@ -90,5 +110,7 @@ export interface PublicStoreSettings {
 
 export interface AdminStoreSettings extends PublicStoreSettings {
   whatsappMessageTemplate: string | null;
+  codEmailMessageTemplate: string | null;
+  orderNotificationEmail: string | null;
   updatedAt: Date;
 }

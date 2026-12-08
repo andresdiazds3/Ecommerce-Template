@@ -261,6 +261,8 @@ export class WebhooksService {
 
     // Paso 4: Transacción ACID — registrar evento único + aplicar transición de orden
     let orderForConfirmationEmail: WebhookOrderRecord | null = null;
+    let orderForAdminAlert: { order: WebhookOrderRecord; status: OrderStatus } | null =
+      null;
 
     const txResult = await this.webhooksRepo.withTransaction(async (tx) => {
       const order = await this.webhooksRepo.findOrderForWebhook(
@@ -304,6 +306,12 @@ export class WebhooksService {
 
       if (finalStatus === 'PAID' && order.status !== 'PAID') {
         orderForConfirmationEmail = order;
+        orderForAdminAlert = { order, status: 'PAID' };
+      } else if (
+        finalStatus === 'PAID_OUT_OF_STOCK' &&
+        order.status !== 'PAID_OUT_OF_STOCK'
+      ) {
+        orderForAdminAlert = { order, status: 'PAID_OUT_OF_STOCK' };
       }
 
       return {
@@ -315,27 +323,73 @@ export class WebhooksService {
       };
     });
 
-    // Paso 5: Correo transaccional únicamente al comprador (best-effort fuera de la transacción DB)
-    if (orderForConfirmationEmail) {
-      const paidOrder: WebhookOrderRecord = orderForConfirmationEmail;
-      await this.emailProvider
-        .sendOrderConfirmation(paidOrder.customerEmail, {
-          orderNumber: paidOrder.orderNumber,
-          customerName: paidOrder.customerName,
-          paymentMethod: 'MERCADO_PAGO',
-          total: paidOrder.total,
-          items: paidOrder.items.map((item) => ({
-            productName: item.productName,
-            variantLabel: item.variantLabel,
-            quantity: item.quantity,
-            lineTotal: item.lineTotal,
-          })),
-        })
-        .catch((emailError: unknown) => {
-          console.error(
-            `[WEBHOOK EMAIL WARN] order=${sanitizeForLog(paidOrder.orderNumber, 40)} msg=${sanitizeForLog(emailError)}`,
-          );
-        });
+    // Paso 5: Correos transaccionales (comprador + dueño si está configurado) en best-effort fuera de la transacción DB
+    if (orderForConfirmationEmail || orderForAdminAlert) {
+      const settings = this.settingsRepo
+        ? await this.settingsRepo.getOrCreate().catch(() => null)
+        : null;
+      const emailTasks: Array<Promise<void>> = [];
+
+      if (orderForConfirmationEmail) {
+        const paidOrder: WebhookOrderRecord = orderForConfirmationEmail;
+        emailTasks.push(
+          this.emailProvider
+            .sendOrderConfirmation(paidOrder.customerEmail, {
+              orderNumber: paidOrder.orderNumber,
+              customerName: paidOrder.customerName,
+              paymentMethod: 'MERCADO_PAGO',
+              total: paidOrder.total,
+              storeName: settings?.storeName,
+              items: paidOrder.items.map((item) => ({
+                productName: item.productName,
+                variantLabel: item.variantLabel,
+                quantity: item.quantity,
+                lineTotal: item.lineTotal,
+              })),
+            })
+            .catch((emailError: unknown) => {
+              console.error(
+                `[WEBHOOK EMAIL WARN] order=${sanitizeForLog(paidOrder.orderNumber, 40)} msg=${sanitizeForLog(emailError)}`,
+              );
+            }),
+        );
+      }
+
+      const notificationEmail = settings?.orderNotificationEmail?.trim();
+      if (orderForAdminAlert && notificationEmail) {
+        const alertPayload: { order: WebhookOrderRecord; status: OrderStatus } =
+          orderForAdminAlert;
+        emailTasks.push(
+          this.emailProvider
+            .sendAdminNewOrderNotification(notificationEmail, {
+              orderNumber: alertPayload.order.orderNumber,
+              status: alertPayload.status,
+              paymentMethod: 'MERCADO_PAGO',
+              customerName: alertPayload.order.customerName,
+              customerEmail: alertPayload.order.customerEmail,
+              whatsappPhone: alertPayload.order.whatsappPhone ?? '',
+              shippingCity: alertPayload.order.shippingCity ?? '',
+              shippingAddress: alertPayload.order.shippingAddress ?? '',
+              total: alertPayload.order.total,
+              storeName: settings?.storeName,
+              items: alertPayload.order.items.map((item) => ({
+                productName: item.productName,
+                variantLabel: item.variantLabel,
+                quantity: item.quantity,
+                lineTotal: item.lineTotal,
+              })),
+            })
+            .catch((emailError: unknown) => {
+              console.error(
+                `[WEBHOOK ADMIN EMAIL WARN] order=${sanitizeForLog(alertPayload.order.orderNumber, 40)} msg=${sanitizeForLog(emailError)}`,
+              );
+            }),
+        );
+      }
+
+      if (emailTasks.length > 0) {
+        await Promise.all(emailTasks);
+      }
     }
 
     return txResult;
