@@ -50,3 +50,15 @@ export interface AdminOrdersListResponse {
   counts: AdminOrdersSummaryCounts;
   pagination: OrdersPagination;
 }
+
+export type AdminMutableOrderStatus =
+  | 'PAID'
+  | 'PREPARING'
+  | 'SHIPPED'
+  | 'DELIVERED'
+  | 'CANCELLED';
+
+export interface UpdateAdminOrderStatusPayload {
+  status: AdminMutableOrderStatus;
+  adminNote?: string | null;
+}

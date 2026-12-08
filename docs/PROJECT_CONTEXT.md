@@ -50,7 +50,7 @@
 - [x] **HU-21** *(D11)* — Botón `Contactar por WhatsApp` en 1 clic con mensaje dinámico (`buildAdminWhatsAppUrl` usando plantilla configurable o mensaje contextual por estado).
 
 ### Sprint 4 (11 Dic – 13 Dic | Días 12–14)
-- [ ] **HU-22** *(D12)* — Aprobación de transferencias, ciclo logístico, correo al comprador y restauración atómica al cancelar.
+- [x] **HU-22** *(D12)* — Aprobación de transferencias, ciclo logístico (`PATCH /api/admin/orders/:id/status`), notas internas y restauración atómica de inventario al cancelar.
 - [ ] **HU-23** *(D12–D13)* — Despliegue Fase 1 (Cloudflare Pages + R2 + `api.dominio.com` DNS).
 - [ ] **HU-24** *(D13)* — Backups diarios cifrados en R2 (`7d/4s/3m`) y simulacro `pg_restore` < 15 min.
 - [ ] **HU-25** *(D14)* — Monitoreo 24/7 (`/health` cada 3 min), SEO técnico y certificación E2E.

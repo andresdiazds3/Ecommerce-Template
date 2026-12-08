@@ -1,5 +1,9 @@
 import crypto from 'node:crypto';
 import { env } from '../../config/env.js';
+import type {
+  OrderStatus,
+  PaymentMethod,
+} from '../../generated/prisma/client.js';
 import type { DbClient } from '../../shared/db/prisma.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import type { IEmailProvider } from '../../shared/providers/email/email.interface.js';
@@ -30,6 +34,7 @@ import {
   type MyOrdersQueryDto,
   type PendingOrderWithReservation,
   type ShippingPricingConfig,
+  type UpdateAdminOrderStatusDto,
 } from './orders.dto.js';
 import type { OrdersRepository } from './orders.repository.js';
 
@@ -1075,5 +1080,109 @@ export class OrdersService {
         customTemplate: settings.whatsappMessageTemplate,
       }),
     };
+  }
+
+  /**
+   * Máquina de estados administrativa para pedidos (HU-22).
+   * - `DELIVERED` y `CANCELLED` son estados terminales.
+   * - En `PENDING` de `MERCADO_PAGO`, solo se permite `CANCELLED` (nunca marcar `PAID` sin webhook).
+   * - En `PENDING_TRANSFER` y `CASH_ON_DELIVERY`, el admin puede aprobar/avanzar o cancelar con restauración atómica.
+   */
+  private getAllowedAdminNextStatuses(
+    currentStatus: OrderStatus,
+    paymentMethod: PaymentMethod,
+  ): OrderStatus[] {
+    switch (currentStatus) {
+      case 'PENDING_TRANSFER':
+        return ['PAID', 'CANCELLED'];
+      case 'PENDING':
+        return paymentMethod === 'CASH_ON_DELIVERY'
+          ? ['PREPARING', 'PAID', 'CANCELLED']
+          : ['CANCELLED'];
+      case 'PAID':
+        return ['PREPARING', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
+      case 'PAID_OUT_OF_STOCK':
+        return ['PREPARING', 'CANCELLED'];
+      case 'PREPARING':
+        return ['SHIPPED', 'DELIVERED', 'CANCELLED'];
+      case 'SHIPPED':
+        return ['DELIVERED', 'CANCELLED'];
+      case 'DELIVERED':
+      case 'CANCELLED':
+        return [];
+    }
+  }
+
+  /**
+   * Actualiza el estado de un pedido desde el panel admin (`PATCH /api/admin/orders/:id/status` — HU-22):
+   * - Valida la transición contra la máquina de estados.
+   * - Si pasa a `CANCELLED`, restaura el stock atómicamente en PostgreSQL (solo si `stockDeducted = true`)
+   *   y anula el link abierto en Mercado Pago si correspondía a una orden `PENDING`.
+   * - No reenvía correos de confirmación al marcar pagos/entregas posteriores de transferencia o contraentrega.
+   */
+  async updateAdminOrderStatus(
+    orderId: string,
+    dto: UpdateAdminOrderStatusDto,
+  ) {
+    const { mpOrderIdToCancel } = await this.ordersRepo.withTransaction(
+      async (tx) => {
+        const existing = await this.ordersRepo.findOrderForAdminTransition(
+          orderId,
+          tx,
+        );
+        if (!existing) {
+          throw AppError.notFound('Pedido no encontrado');
+        }
+
+        const allowed = this.getAllowedAdminNextStatuses(
+          existing.status,
+          existing.paymentMethod,
+        );
+        if (!allowed.includes(dto.status)) {
+          throw AppError.conflict(
+            `No es posible cambiar el pedido ${existing.orderNumber} de "${existing.status}" a "${dto.status}".`,
+          );
+        }
+
+        const applied = await this.ordersRepo.transitionAdminOrderStatus(
+          {
+            orderId: existing.id,
+            expectedStatus: existing.status,
+            nextStatus: dto.status,
+            expectedStockDeducted: existing.stockDeducted,
+            shouldSetPaidAt: dto.status === 'PAID' && !existing.paidAt,
+            adminNote: dto.adminNote,
+            items: existing.items,
+          },
+          tx,
+        );
+
+        if (!applied) {
+          throw AppError.conflict(
+            'El estado del pedido cambió simultáneamente. Recarga el detalle e intenta de nuevo.',
+          );
+        }
+
+        const shouldCancelMpSession =
+          dto.status === 'CANCELLED' &&
+          existing.paymentMethod === 'MERCADO_PAGO' &&
+          existing.status === 'PENDING' &&
+          Boolean(existing.mpPreferenceId);
+
+        return {
+          mpOrderIdToCancel: shouldCancelMpSession
+            ? existing.mpPreferenceId
+            : null,
+        };
+      },
+    );
+
+    if (mpOrderIdToCancel) {
+      await this.paymentProvider
+        .cancelCheckoutSession(mpOrderIdToCancel)
+        .catch(() => undefined);
+    }
+
+    return this.getAdminOrderById(orderId);
   }
 }

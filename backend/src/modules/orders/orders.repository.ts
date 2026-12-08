@@ -1,4 +1,4 @@
-import type { Prisma } from '../../generated/prisma/client.js';
+import type { OrderStatus, Prisma } from '../../generated/prisma/client.js';
 import { prisma, type DbClient } from '../../shared/db/prisma.js';
 import type {
   AdminOrdersQueryDto,
@@ -495,5 +495,92 @@ export class OrdersRepository {
         },
       },
     });
+  }
+
+  /**
+   * Consulta interna mínima para validar y ejecutar transiciones administrativas ACID (HU-22).
+   */
+  async findOrderForAdminTransition(orderId: string, tx: DbClient = prisma) {
+    return tx.order.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        orderNumber: true,
+        status: true,
+        paymentMethod: true,
+        stockDeducted: true,
+        mpPreferenceId: true,
+        paidAt: true,
+        items: {
+          select: {
+            variantId: true,
+            quantity: true,
+          },
+        },
+      },
+    });
+  }
+
+  /**
+   * Aplica atómicamente una transición de estado administrativa (HU-22):
+   * - Usa guarda optimista sobre `status` (y `stockDeducted` al cancelar) para impedir
+   *   doble devolución de inventario o carreras concurrentes.
+   * - Si el nuevo estado es `CANCELLED` y `stockDeducted === true`, restaura las unidades
+   *   ordenadas por `variantId` dentro de la misma transacción ACID.
+   */
+  async transitionAdminOrderStatus(
+    params: {
+      orderId: string;
+      expectedStatus: OrderStatus;
+      nextStatus: OrderStatus;
+      expectedStockDeducted: boolean;
+      shouldSetPaidAt: boolean;
+      adminNote?: string | null;
+      items: Array<{ variantId: string | null; quantity: number }>;
+    },
+    tx: DbClient = prisma,
+  ): Promise<boolean> {
+    const isCancelling = params.nextStatus === 'CANCELLED';
+
+    const updated = await tx.order.updateMany({
+      where: {
+        id: params.orderId,
+        status: params.expectedStatus,
+        ...(isCancelling
+          ? { stockDeducted: params.expectedStockDeducted }
+          : {}),
+      },
+      data: {
+        status: params.nextStatus,
+        ...(params.shouldSetPaidAt ? { paidAt: new Date() } : {}),
+        ...(isCancelling
+          ? { cancelledAt: new Date(), stockDeducted: false }
+          : {}),
+        ...(params.adminNote !== undefined
+          ? { adminNote: params.adminNote }
+          : {}),
+      },
+    });
+
+    if (updated.count !== 1) {
+      return false;
+    }
+
+    if (isCancelling && params.expectedStockDeducted) {
+      const restorableItems = [...params.items]
+        .filter((item): item is { variantId: string; quantity: number } =>
+          Boolean(item.variantId),
+        )
+        .sort((a, b) => a.variantId.localeCompare(b.variantId));
+
+      for (const item of restorableItems) {
+        await tx.productVariant.updateMany({
+          where: { id: item.variantId },
+          data: { stock: { increment: item.quantity } },
+        });
+      }
+    }
+
+    return true;
   }
 }

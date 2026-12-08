@@ -34,20 +34,20 @@ export class ConsoleEmailProvider implements IEmailProvider {
     );
   }
 
-  async sendOrderConfirmation(to: string, data: OrderEmailData): Promise<void> {
+  async sendOrderConfirmation(_to: string, data: OrderEmailData): Promise<void> {
     if (env.NODE_ENV !== 'development') return;
     console.info(
-      `[EMAIL:ORDER_CONFIRMATION] Para: ${sanitizeForLog(to, 120)} | Orden: ${sanitizeForLog(data.orderNumber, 40)} | Método: ${sanitizeForLog(data.paymentMethod, 24)} | Total: $${data.total} COP`,
+      `[EMAIL:ORDER_CONFIRMATION] Orden: ${sanitizeForLog(data.orderNumber, 40)} | Método: ${sanitizeForLog(data.paymentMethod, 24)} | Total: $${data.total} COP`,
     );
   }
 
   async sendAdminNewOrderNotification(
-    to: string,
+    _to: string,
     data: AdminNewOrderEmailData,
   ): Promise<void> {
     if (env.NODE_ENV !== 'development') return;
     console.info(
-      `[EMAIL:ADMIN_NEW_ORDER] Para: ${sanitizeForLog(to, 120)} | Orden: ${sanitizeForLog(data.orderNumber, 40)} | Estado: ${sanitizeForLog(data.status, 24)} | Total: $${data.total} COP`,
+      `[EMAIL:ADMIN_NEW_ORDER] Orden: ${sanitizeForLog(data.orderNumber, 40)} | Estado: ${sanitizeForLog(data.status, 24)} | Total: $${data.total} COP`,
     );
   }
 }

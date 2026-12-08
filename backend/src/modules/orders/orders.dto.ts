@@ -35,6 +35,30 @@ export const orderIdParamSchema = z.object({
   id: z.string().uuid('ID de pedido inválido'),
 });
 
+/** DTO para actualizar el estado logístico/pago o cancelar un pedido desde `/admin/pedidos` (HU-22). */
+export const updateAdminOrderStatusSchema = z.object({
+  status: z.enum([
+    'PAID',
+    'PREPARING',
+    'SHIPPED',
+    'DELIVERED',
+    'CANCELLED',
+  ]),
+  adminNote: z
+    .preprocess(
+      (val) => {
+        if (typeof val !== 'string') return undefined;
+        const cleaned = cleanSingleLineText(val);
+        return cleaned.length > 0 ? cleaned : null;
+      },
+      z
+        .string()
+        .max(500, 'La nota interna no puede superar 500 caracteres')
+        .nullable()
+        .optional(),
+    ),
+});
+
 /**
  * Elimina caracteres de control ASCII/Unicode invisibles (`0x00-0x1F`, `0x7F-0x9F`)
  * y normaliza espacios antes de validar campos de texto libre.
@@ -187,6 +211,9 @@ export const createMercadoPagoCheckoutSchema = z.object({
 
 export type MyOrdersQueryDto = z.infer<typeof myOrdersQuerySchema>;
 export type AdminOrdersQueryDto = z.infer<typeof adminOrdersQuerySchema>;
+export type UpdateAdminOrderStatusDto = z.infer<
+  typeof updateAdminOrderStatusSchema
+>;
 export type CheckoutItemInputDto = z.infer<typeof checkoutItemInputSchema>;
 export type CheckoutQuoteDto = z.infer<typeof checkoutQuoteSchema>;
 export type CreateMercadoPagoCheckoutDto = z.infer<

@@ -6,6 +6,7 @@ import {
   type CreateMercadoPagoCheckoutDto,
   idempotencyKeyHeaderSchema,
   myOrdersQuerySchema,
+  type UpdateAdminOrderStatusDto,
 } from './orders.dto.js';
 import type { OrdersService } from './orders.service.js';
 
@@ -126,6 +127,17 @@ export class OrdersController {
   getAdminOrderById = async (req: Request, res: Response): Promise<void> => {
     const orderId = String(req.params['id']);
     const order = await this.ordersService.getAdminOrderById(orderId);
+    res.status(200).json({ success: true, data: { order } });
+  };
+
+  /** `PATCH /api/admin/orders/:id/status` — Aprobación, ciclo logístico y cancelación ACID (HU-22). */
+  updateAdminOrderStatus = async (
+    req: Request,
+    res: Response,
+  ): Promise<void> => {
+    const orderId = String(req.params['id']);
+    const dto = req.body as UpdateAdminOrderStatusDto;
+    const order = await this.ordersService.updateAdminOrderStatus(orderId, dto);
     res.status(200).json({ success: true, data: { order } });
   };
 }

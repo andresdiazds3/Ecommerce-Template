@@ -164,6 +164,8 @@ describe('OrdersService — Mis Pedidos (HU-14) y Reserva Atómica Temporal (HU-
       findAllForAdmin: vi.fn(),
       getAdminStatusCounts: vi.fn(),
       findByIdForAdmin: vi.fn(),
+      findOrderForAdminTransition: vi.fn(),
+      transitionAdminOrderStatus: vi.fn(),
     };
 
     paymentProvider = {
@@ -949,5 +951,137 @@ describe('OrdersService — Mis Pedidos (HU-14) y Reserva Atómica Temporal (HU-
         paymentMethod: 'CASH_ON_DELIVERY',
       }),
     );
+  });
+
+  // ==========================================
+  // HU-22: Aprobación de transferencias, ciclo logístico y cancelación ACID
+  // ==========================================
+  it('aprueba transferencia bancaria (PENDING_TRANSFER -> PAID) sellando paidAt y sin reenviar correo (HU-22)', async () => {
+    ordersRepo.findOrderForAdminTransition.mockResolvedValueOnce({
+      id: 'ord-tr-1',
+      orderNumber: 'HZ-20261208-TR000001',
+      status: 'PENDING_TRANSFER',
+      paymentMethod: 'BANK_TRANSFER',
+      stockDeducted: true,
+      mpPreferenceId: null,
+      paidAt: null,
+      items: [{ variantId: VARIANT_ID_1, quantity: 2 }],
+    });
+    ordersRepo.transitionAdminOrderStatus.mockResolvedValueOnce(true);
+    ordersRepo.findByIdForAdmin.mockResolvedValueOnce(
+      buildOrder({
+        id: 'ord-tr-1',
+        orderNumber: 'HZ-20261208-TR000001',
+        status: 'PAID',
+        paymentMethod: 'BANK_TRANSFER',
+        adminNote: 'Transferencia Bancolombia verificada',
+      }),
+    );
+
+    const updated = await service.updateAdminOrderStatus('ord-tr-1', {
+      status: 'PAID',
+      adminNote: 'Transferencia Bancolombia verificada',
+    });
+
+    expect(ordersRepo.transitionAdminOrderStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: 'ord-tr-1',
+        expectedStatus: 'PENDING_TRANSFER',
+        nextStatus: 'PAID',
+        shouldSetPaidAt: true,
+        adminNote: 'Transferencia Bancolombia verificada',
+      }),
+      expect.anything(),
+    );
+    expect(updated.status).toBe('PAID');
+    expect(paymentProvider.cancelCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('cancela orden PENDING de Mercado Pago restaurando stock y anulando la sesión externa (HU-22)', async () => {
+    ordersRepo.findOrderForAdminTransition.mockResolvedValueOnce({
+      id: 'ord-mp-1',
+      orderNumber: 'HZ-20261208-MP000001',
+      status: 'PENDING',
+      paymentMethod: 'MERCADO_PAGO',
+      stockDeducted: true,
+      mpPreferenceId: 'ORD_MP_CANCEL_1',
+      paidAt: null,
+      items: [{ variantId: VARIANT_ID_1, quantity: 1 }],
+    });
+    ordersRepo.transitionAdminOrderStatus.mockResolvedValueOnce(true);
+    ordersRepo.findByIdForAdmin.mockResolvedValueOnce(
+      buildOrder({
+        id: 'ord-mp-1',
+        status: 'CANCELLED',
+        stockDeducted: false,
+      }),
+    );
+
+    const cancelled = await service.updateAdminOrderStatus('ord-mp-1', {
+      status: 'CANCELLED',
+      adminNote: 'Cancelado a solicitud del cliente',
+    });
+
+    expect(ordersRepo.transitionAdminOrderStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: 'ord-mp-1',
+        expectedStatus: 'PENDING',
+        nextStatus: 'CANCELLED',
+        expectedStockDeducted: true,
+      }),
+      expect.anything(),
+    );
+    expect(paymentProvider.cancelCheckoutSession).toHaveBeenCalledWith(
+      'ORD_MP_CANCEL_1',
+    );
+    expect(cancelled.status).toBe('CANCELLED');
+  });
+
+  it('rechaza transiciones inválidas (PENDING MP -> PAID, estados terminales o carrera concurrente) con 409 CONFLICT (HU-22)', async () => {
+    // 1. No se puede aprobar manualmente un PENDING de Mercado Pago sin webhook
+    ordersRepo.findOrderForAdminTransition.mockResolvedValueOnce({
+      id: 'ord-mp-pending',
+      orderNumber: 'HZ-20261208-MP000002',
+      status: 'PENDING',
+      paymentMethod: 'MERCADO_PAGO',
+      stockDeducted: true,
+      mpPreferenceId: 'ORD_MP_2',
+      paidAt: null,
+      items: [],
+    });
+    await expect(
+      service.updateAdminOrderStatus('ord-mp-pending', { status: 'PAID' }),
+    ).rejects.toMatchObject({ statusCode: 409, code: 'CONFLICT' });
+
+    // 2. Estado terminal DELIVERED no permite cambios
+    ordersRepo.findOrderForAdminTransition.mockResolvedValueOnce({
+      id: 'ord-done',
+      orderNumber: 'HZ-20261208-DONE0001',
+      status: 'DELIVERED',
+      paymentMethod: 'BANK_TRANSFER',
+      stockDeducted: true,
+      mpPreferenceId: null,
+      paidAt: new Date(),
+      items: [],
+    });
+    await expect(
+      service.updateAdminOrderStatus('ord-done', { status: 'CANCELLED' }),
+    ).rejects.toMatchObject({ statusCode: 409, code: 'CONFLICT' });
+
+    // 3. Carrera concurrente en updateMany => 409 CONFLICT
+    ordersRepo.findOrderForAdminTransition.mockResolvedValueOnce({
+      id: 'ord-race',
+      orderNumber: 'HZ-20261208-RACE0001',
+      status: 'PAID',
+      paymentMethod: 'BANK_TRANSFER',
+      stockDeducted: true,
+      mpPreferenceId: null,
+      paidAt: new Date(),
+      items: [],
+    });
+    ordersRepo.transitionAdminOrderStatus.mockResolvedValueOnce(false);
+    await expect(
+      service.updateAdminOrderStatus('ord-race', { status: 'PREPARING' }),
+    ).rejects.toMatchObject({ statusCode: 409, code: 'CONFLICT' });
   });
 });

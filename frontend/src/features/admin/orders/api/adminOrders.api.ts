@@ -2,6 +2,7 @@ import type {
   AdminOrder,
   AdminOrdersFilters,
   AdminOrdersListResponse,
+  UpdateAdminOrderStatusPayload,
 } from '@/features/admin/orders/dto/adminOrders.dto';
 import { httpClient } from '@/shared/api/httpClient';
 
@@ -33,6 +34,16 @@ export const adminOrdersApi = {
     const { data } = await httpClient.get<
       ApiSuccessEnvelope<{ order: AdminOrder }>
     >(`/api/admin/orders/${orderId}`);
+    return data.data.order;
+  },
+
+  async updateStatus(
+    orderId: string,
+    payload: UpdateAdminOrderStatusPayload,
+  ): Promise<AdminOrder> {
+    const { data } = await httpClient.patch<
+      ApiSuccessEnvelope<{ order: AdminOrder }>
+    >(`/api/admin/orders/${orderId}/status`, payload);
     return data.data.order;
   },
 };

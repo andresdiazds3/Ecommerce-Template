@@ -6,10 +6,12 @@ import {
   Divider,
   Pagination,
   Skeleton,
+  TextArea,
   TextInput,
 } from '@astryxdesign/core';
 import {
   AlertTriangle,
+  CheckCircle2,
   Eye,
   Mail,
   MapPin,
@@ -18,11 +20,14 @@ import {
   RefreshCw,
   Search,
   ShoppingCart,
+  Truck,
   X,
+  XCircle,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { adminOrdersApi } from '@/features/admin/orders/api/adminOrders.api';
 import type {
+  AdminMutableOrderStatus,
   AdminOrder,
   AdminOrdersSummaryCounts,
 } from '@/features/admin/orders/dto/adminOrders.dto';
@@ -65,6 +70,82 @@ const INITIAL_COUNTS: AdminOrdersSummaryCounts = {
   shipped: 0,
 };
 
+interface OrderStatusAction {
+  nextStatus: Exclude<AdminMutableOrderStatus, 'CANCELLED'>;
+  label: string;
+  variant: 'primary' | 'secondary';
+}
+
+function getOrderForwardActions(order: AdminOrder): OrderStatusAction[] {
+  switch (order.status) {
+    case 'PENDING_TRANSFER':
+      return [
+        {
+          nextStatus: 'PAID',
+          label: 'Aprobar transferencia',
+          variant: 'primary',
+        },
+      ];
+    case 'PENDING':
+      return order.paymentMethod === 'CASH_ON_DELIVERY'
+        ? [
+            {
+              nextStatus: 'PREPARING',
+              label: 'Pasar a Preparando',
+              variant: 'primary',
+            },
+            {
+              nextStatus: 'PAID',
+              label: 'Marcar Pagado',
+              variant: 'secondary',
+            },
+          ]
+        : [];
+    case 'PAID':
+      return [
+        {
+          nextStatus: 'PREPARING',
+          label: 'Pasar a Preparando',
+          variant: 'primary',
+        },
+        { nextStatus: 'SHIPPED', label: 'Marcar Enviado', variant: 'secondary' },
+        {
+          nextStatus: 'DELIVERED',
+          label: 'Marcar Entregado',
+          variant: 'secondary',
+        },
+      ];
+    case 'PAID_OUT_OF_STOCK':
+      return [
+        {
+          nextStatus: 'PREPARING',
+          label: 'Reponer y Preparar',
+          variant: 'primary',
+        },
+      ];
+    case 'PREPARING':
+      return [
+        { nextStatus: 'SHIPPED', label: 'Marcar Enviado', variant: 'primary' },
+        {
+          nextStatus: 'DELIVERED',
+          label: 'Marcar Entregado',
+          variant: 'secondary',
+        },
+      ];
+    case 'SHIPPED':
+      return [
+        {
+          nextStatus: 'DELIVERED',
+          label: 'Marcar Entregado',
+          variant: 'primary',
+        },
+      ];
+    case 'DELIVERED':
+    case 'CANCELLED':
+      return [];
+  }
+}
+
 /**
  * Panel administrativo de gestión y filtrado de pedidos (`HU-20`)
  * con botón `Contactar por WhatsApp` en 1 clic y mensaje dinámico (`HU-21`).
@@ -93,6 +174,13 @@ export function AdminOrdersPage() {
 
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+  const [adminNoteDraft, setAdminNoteDraft] = useState('');
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [actionFeedback, setActionFeedback] = useState<{
+    variant: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   // Debounce de búsqueda para evitar ráfagas innecesarias al escribir
   useEffect(() => {
@@ -144,14 +232,54 @@ export function AdminOrdersPage() {
 
   async function handleOpenOrderDetail(order: AdminOrder) {
     setSelectedOrder(order);
+    setAdminNoteDraft(order.adminNote ?? '');
+    setConfirmCancel(false);
+    setActionFeedback(null);
     setIsLoadingDetail(true);
     try {
       const fullOrder = await adminOrdersApi.getById(order.id);
       setSelectedOrder(fullOrder);
+      setAdminNoteDraft(fullOrder.adminNote ?? '');
     } catch {
       // Mantiene el resumen ya cargado si falla el refresco de auditoría
     } finally {
       setIsLoadingDetail(false);
+    }
+  }
+
+  async function handleUpdateOrderStatus(nextStatus: AdminMutableOrderStatus) {
+    if (!selectedOrder || isUpdatingStatus) return;
+    setActionFeedback(null);
+    setIsUpdatingStatus(true);
+    try {
+      const updated = await adminOrdersApi.updateStatus(selectedOrder.id, {
+        status: nextStatus,
+        adminNote: adminNoteDraft.trim() || undefined,
+      });
+      setSelectedOrder(updated);
+      setAdminNoteDraft(updated.adminNote ?? '');
+      setConfirmCancel(false);
+      setListState((prev) => ({
+        ...prev,
+        orders: prev.orders.map((item) =>
+          item.id === updated.id ? { ...item, ...updated } : item,
+        ),
+      }));
+      setReloadTick((t) => t + 1);
+      setActionFeedback({
+        variant: 'success',
+        text:
+          nextStatus === 'CANCELLED'
+            ? `Pedido ${updated.orderNumber} cancelado correctamente.`
+            : `Estado actualizado a "${ORDER_STATUS_META[updated.status].label}".`,
+      });
+    } catch (err) {
+      setActionFeedback({
+        variant: 'error',
+        text: extractApiErrorMessage(err),
+      });
+    } finally {
+      setIsUpdatingStatus(false);
     }
   }
 
@@ -620,6 +748,105 @@ export function AdminOrdersPage() {
                 <span>{formatCOP(selectedOrder.total)}</span>
               </div>
             </div>
+
+            {/* Gestión de estado logístico, aprobación y cancelación ACID (HU-22) */}
+            {selectedOrder.status !== 'DELIVERED' &&
+            selectedOrder.status !== 'CANCELLED' ? (
+              <div className="space-y-3 rounded-lg border border-zinc-200 bg-white p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-zinc-950">
+                    <Truck className="h-3.5 w-3.5" />
+                    Gestión del pedido
+                  </p>
+                  <span className="text-[11px] text-zinc-500">
+                    Acciones disponibles
+                  </span>
+                </div>
+
+                {actionFeedback ? (
+                  <AlertBanner
+                    variant={actionFeedback.variant}
+                    message={actionFeedback.text}
+                  />
+                ) : null}
+
+                <TextArea
+                  label="Nota interna (opcional)"
+                  htmlName="orderAdminNote"
+                  isOptional
+                  rows={2}
+                  size="md"
+                  width="100%"
+                  maxLength={500}
+                  htmlMaxLength={500}
+                  value={adminNoteDraft}
+                  onChange={(val) => setAdminNoteDraft(val)}
+                  placeholder="Ej. Comprobante Bancolombia #1234, número de guía Coordinadora o motivo de cancelación..."
+                  isDisabled={isUpdatingStatus}
+                />
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {getOrderForwardActions(selectedOrder).map((action) => (
+                    <Button
+                      key={action.nextStatus}
+                      label={action.label}
+                      variant={action.variant}
+                      size="sm"
+                      icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                      isLoading={isUpdatingStatus}
+                      onClick={() =>
+                        void handleUpdateOrderStatus(action.nextStatus)
+                      }
+                    />
+                  ))}
+
+                  {!confirmCancel ? (
+                    <Button
+                      label="Cancelar pedido"
+                      variant="destructive"
+                      size="sm"
+                      icon={<XCircle className="h-3.5 w-3.5" />}
+                      isDisabled={isUpdatingStatus}
+                      onClick={() => setConfirmCancel(true)}
+                    />
+                  ) : null}
+                </div>
+
+                {confirmCancel ? (
+                  <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+                    <p className="font-semibold">
+                      ¿Confirmas cancelar el pedido {selectedOrder.orderNumber}?
+                    </p>
+                    <p className="text-red-800">
+                      {selectedOrder.stockDeducted
+                        ? 'Las unidades reservadas/descontadas se restaurarán automáticamente al inventario en PostgreSQL.'
+                        : 'Esta acción marcará el pedido como Cancelado de forma permanente.'}
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Button
+                        label="Sí, cancelar pedido"
+                        variant="destructive"
+                        size="sm"
+                        isLoading={isUpdatingStatus}
+                        onClick={() => void handleUpdateOrderStatus('CANCELLED')}
+                      />
+                      <Button
+                        label="No, volver"
+                        variant="secondary"
+                        size="sm"
+                        isDisabled={isUpdatingStatus}
+                        onClick={() => setConfirmCancel(false)}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : actionFeedback ? (
+              <AlertBanner
+                variant={actionFeedback.variant}
+                message={actionFeedback.text}
+              />
+            ) : null}
 
             {/* Auditoría de pasarela / inventario */}
             <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-[11px] text-zinc-600">

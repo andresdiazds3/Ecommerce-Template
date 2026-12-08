@@ -19,6 +19,7 @@ import {
   createMercadoPagoCheckoutSchema,
   myOrdersQuerySchema,
   orderIdParamSchema,
+  updateAdminOrderStatusSchema,
 } from './orders.dto.js';
 
 /**
@@ -83,6 +84,11 @@ adminOrdersRouter.get(
   '/:id',
   validate({ params: orderIdParamSchema }),
   ordersController.getAdminOrderById,
+);
+adminOrdersRouter.patch(
+  '/:id/status',
+  validate({ params: orderIdParamSchema, body: updateAdminOrderStatusSchema }),
+  ordersController.updateAdminOrderStatus,
 );
 
 export { adminOrdersRouter, checkoutRouter, customerOrdersRouter };

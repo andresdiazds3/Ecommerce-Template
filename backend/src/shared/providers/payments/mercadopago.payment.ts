@@ -308,7 +308,7 @@ export class MercadoPagoPaymentProvider implements IPaymentProvider {
         throw error;
       }
       console.error(
-        `[MERCADOPAGO GET ORDER ERROR] id=${sanitizeForLog(cleanId, 64)} msg=${sanitizeForLog(error)}`,
+        `[MERCADOPAGO GET ORDER ERROR] msg=${sanitizeForLog(error)}`,
       );
       throw new AppError(
         'No fue posible verificar el estado de la orden en Mercado Pago.',
@@ -375,7 +375,7 @@ export class MercadoPagoPaymentProvider implements IPaymentProvider {
         throw error;
       }
       console.error(
-        `[MERCADOPAGO GET PAYMENT ERROR] id=${sanitizeForLog(cleanId, 64)} msg=${sanitizeForLog(error)}`,
+        `[MERCADOPAGO GET PAYMENT ERROR] msg=${sanitizeForLog(error)}`,
       );
       throw new AppError(
         'No fue posible verificar el estado del pago en Mercado Pago.',

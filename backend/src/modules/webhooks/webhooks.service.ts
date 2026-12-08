@@ -157,7 +157,7 @@ export class WebhooksService {
         const driftMs = Math.abs(this.nowFn() - tsMs);
         if (driftMs > MAX_SIGNATURE_DRIFT_MS) {
           console.warn(
-            `[WEBHOOK SIGNATURE REJECTED] reason=TimestampOutOfTolerance requestId=${sanitizeForLog(xRequestId ?? 'none', 64)}`,
+            '[WEBHOOK SIGNATURE REJECTED] reason=TimestampOutOfTolerance',
           );
           throw AppError.unauthorized('Firma de webhook expirada o inválida');
         }
@@ -167,14 +167,14 @@ export class WebhooksService {
 
   private logAndThrowInvalidSignature(
     error: unknown,
-    xRequestId: string | undefined,
+    _xRequestId: string | undefined,
   ): never {
     const reason =
       error instanceof InvalidWebhookSignatureError
         ? error.reason
         : 'UnknownSignatureError';
     console.warn(
-      `[WEBHOOK SIGNATURE REJECTED] reason=${sanitizeForLog(reason, 64)} requestId=${sanitizeForLog(xRequestId ?? 'none', 64)}`,
+      `[WEBHOOK SIGNATURE REJECTED] reason=${sanitizeForLog(reason, 64)}`,
     );
     throw AppError.unauthorized('Firma de webhook inválida');
   }
