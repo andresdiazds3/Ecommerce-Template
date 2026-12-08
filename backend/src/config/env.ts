@@ -55,6 +55,8 @@ const envSchema = z.object({
   R2_SECRET_ACCESS_KEY: z.string().optional(),
   R2_BUCKET_NAME: z.string().optional(),
   R2_PUBLIC_URL: z.string().optional(),
+  R2_BACKUP_BUCKET_NAME: optionalNonEmptyString,
+  BACKUP_ENCRYPTION_KEY: optionalNonEmptyString,
 
   // Correo transaccional (RF-21): `console` en local o `ses` para Amazon SES v2
   EMAIL_PROVIDER: z.enum(['console', 'ses']).default('console'),
