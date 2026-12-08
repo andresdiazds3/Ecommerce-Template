@@ -16,12 +16,20 @@ export class ProductsController {
   listPublic = async (req: Request, res: Response): Promise<void> => {
     const query = publicProductsQuerySchema.parse(req.query);
     const result = await this.productsService.listPublic(query);
+    res.setHeader(
+      'Cache-Control',
+      'public, max-age=30, stale-while-revalidate=60',
+    );
     res.status(200).json({ success: true, data: result });
   };
 
   getPublicBySlug = async (req: Request, res: Response): Promise<void> => {
     const slug = String(req.params['slug']);
     const product = await this.productsService.getPublicBySlug(slug);
+    res.setHeader(
+      'Cache-Control',
+      'public, max-age=30, stale-while-revalidate=60',
+    );
     res.status(200).json({ success: true, data: { product } });
   };
 

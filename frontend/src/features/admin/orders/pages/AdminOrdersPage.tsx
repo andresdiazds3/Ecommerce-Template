@@ -191,8 +191,29 @@ export function AdminOrdersPage() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const queryKey = `${page}|${statusFilter}|${paymentFilter}|${debouncedSearch}|${reloadTick}`;
-  const isLoading = listState.loadedKey !== queryKey;
+  // Refresco silencioso automático cada 30 s y al volver a la pestaña (pausado si hay modal abierto o pestaña oculta)
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (!document.hidden && !selectedOrder) {
+        setReloadTick((t) => t + 1);
+      }
+    }, 30_000);
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden && !selectedOrder) {
+        setReloadTick((t) => t + 1);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [selectedOrder]);
+
+  const filterKey = `${page}|${statusFilter}|${paymentFilter}|${debouncedSearch}`;
+  const isLoading = listState.loadedKey !== filterKey;
   const { orders, counts, pagination, error } = listState;
 
   useEffect(() => {
@@ -209,7 +230,7 @@ export function AdminOrdersPage() {
       .then((res) => {
         if (!active) return;
         setListState({
-          loadedKey: queryKey,
+          loadedKey: filterKey,
           orders: res.orders,
           counts: res.counts,
           pagination: res.pagination,
@@ -220,7 +241,7 @@ export function AdminOrdersPage() {
         if (!active) return;
         setListState((prev) => ({
           ...prev,
-          loadedKey: queryKey,
+          loadedKey: filterKey,
           error: extractApiErrorMessage(err),
         }));
       });
@@ -228,7 +249,7 @@ export function AdminOrdersPage() {
     return () => {
       active = false;
     };
-  }, [page, statusFilter, paymentFilter, debouncedSearch, reloadTick, queryKey]);
+  }, [page, statusFilter, paymentFilter, debouncedSearch, reloadTick, filterKey]);
 
   async function handleOpenOrderDetail(order: AdminOrder) {
     setSelectedOrder(order);

@@ -7,6 +7,10 @@ export class SettingsController {
 
   getPublicSettings = async (_req: Request, res: Response): Promise<void> => {
     const settings = await this.settingsService.getPublicSettings();
+    res.setHeader(
+      'Cache-Control',
+      'public, max-age=60, stale-while-revalidate=120',
+    );
     res.status(200).json({ success: true, data: { settings } });
   };
 

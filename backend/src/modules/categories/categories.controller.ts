@@ -6,6 +6,10 @@ export class CategoriesController {
 
   listPublic = async (_req: Request, res: Response): Promise<void> => {
     const categories = await this.categoriesService.listPublic();
+    res.setHeader(
+      'Cache-Control',
+      'public, max-age=60, stale-while-revalidate=300',
+    );
     res.status(200).json({ success: true, data: { categories } });
   };
 

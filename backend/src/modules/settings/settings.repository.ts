@@ -6,47 +6,64 @@ import type {
 } from './settings.dto.js';
 
 const DEFAULT_SETTINGS_ID = 'default';
+/** TTL corto (60 s) en memoria para evitar lecturas repetidas a PostgreSQL; se invalida al instante en `update()`. */
+const SETTINGS_CACHE_TTL_MS = 60 * 1000;
 
 export class SettingsRepository {
+  private cached: { value: AdminStoreSettings; expiresAt: number } | null =
+    null;
+
   /**
-   * Obtiene la fila singleton `store_settings` o la crea idempotente con los valores base
-   * si aún no existía (garantiza que la tienda nunca falle por falta de seed).
+   * Obtiene la fila singleton `store_settings` (desde caché en memoria si está vigente fuera de `tx`)
+   * o la crea idempotente con los valores base si aún no existía.
    */
   async getOrCreate(tx: DbClient = prisma): Promise<AdminStoreSettings> {
+    const isRootClient = tx === prisma;
+    if (isRootClient && this.cached && this.cached.expiresAt > Date.now()) {
+      return this.cached.value;
+    }
+
     const existing = await tx.storeSettings.findUnique({
       where: { id: DEFAULT_SETTINGS_ID },
     });
 
-    if (existing) {
-      return existing;
+    const record =
+      existing ??
+      (await tx.storeSettings.upsert({
+        where: { id: DEFAULT_SETTINGS_ID },
+        update: {},
+        create: {
+          id: DEFAULT_SETTINGS_ID,
+          storeName: env.STORE_NAME,
+          originCity: 'Medellín',
+          shippingMode: 'FLAT_NATIONAL',
+          flatShippingCop: env.SHIPPING_FLAT_RATE_COP,
+          localCityShippingCop: Math.min(8000, env.SHIPPING_FLAT_RATE_COP),
+          nationalShippingCop: env.SHIPPING_FLAT_RATE_COP,
+          freeShippingThresholdCop: env.FREE_SHIPPING_THRESHOLD_COP,
+          enableMercadoPago: true,
+          enableBankTransfer: true,
+          enableCashOnDelivery: false,
+          trackInventory: true,
+        },
+      }));
+
+    if (isRootClient) {
+      this.cached = {
+        value: record,
+        expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS,
+      };
     }
 
-    return tx.storeSettings.upsert({
-      where: { id: DEFAULT_SETTINGS_ID },
-      update: {},
-      create: {
-        id: DEFAULT_SETTINGS_ID,
-        storeName: env.STORE_NAME,
-        originCity: 'Medellín',
-        shippingMode: 'FLAT_NATIONAL',
-        flatShippingCop: env.SHIPPING_FLAT_RATE_COP,
-        localCityShippingCop: Math.min(8000, env.SHIPPING_FLAT_RATE_COP),
-        nationalShippingCop: env.SHIPPING_FLAT_RATE_COP,
-        freeShippingThresholdCop: env.FREE_SHIPPING_THRESHOLD_COP,
-        enableMercadoPago: true,
-        enableBankTransfer: true,
-        enableCashOnDelivery: false,
-        trackInventory: true,
-      },
-    });
+    return record;
   }
 
-  /** Actualiza la configuración comercial singleton en PostgreSQL. */
+  /** Actualiza la configuración comercial singleton en PostgreSQL e invalida/refresca el caché al instante. */
   async update(
     data: UpdateStoreSettingsDto,
     tx: DbClient = prisma,
   ): Promise<AdminStoreSettings> {
-    return tx.storeSettings.upsert({
+    const updated = await tx.storeSettings.upsert({
       where: { id: DEFAULT_SETTINGS_ID },
       update: data,
       create: {
@@ -54,5 +71,11 @@ export class SettingsRepository {
         ...data,
       },
     });
+
+    this.cached = {
+      value: updated,
+      expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS,
+    };
+    return updated;
   }
 }
