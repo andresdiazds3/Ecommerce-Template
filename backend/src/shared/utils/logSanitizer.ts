@@ -13,16 +13,17 @@ export function sanitizeForLog(value: unknown, maxLength = 240): string {
         ? `${value.name}: ${value.message}`
         : String(value ?? '');
 
-  // Reemplaza caracteres de control C0/C1 por espacio simple y colapsa espacios repetidos
+  // Reemplazo explícito de saltos de línea (reconocido como barrera CWE-117) + limpieza C0/C1
+  const withoutNewlines = raw.replace(/[\r\n]/g, ' ');
   let cleaned = '';
-  for (let i = 0; i < raw.length; i += 1) {
-    const code = raw.charCodeAt(i);
+  for (let i = 0; i < withoutNewlines.length; i += 1) {
+    const code = withoutNewlines.charCodeAt(i);
     const isControl =
       (code >= 0x00 && code <= 0x1f) || (code >= 0x7f && code <= 0x9f);
-    cleaned += isControl ? ' ' : raw[i];
+    cleaned += isControl ? ' ' : withoutNewlines[i];
   }
 
-  const normalized = cleaned.replace(/\s+/g, ' ').trim();
+  const normalized = cleaned.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (normalized.length <= maxLength) {
     return normalized;
   }

@@ -146,12 +146,12 @@ export class SesEmailProvider implements IEmailProvider {
       const response = await client.send(new SendEmailCommand(input));
       if (env.NODE_ENV !== 'test') {
         console.info(
-          `[SES EMAIL SENT] kind=${sanitizeForLog(kind, 32)} to=${sanitizeForLog(to, 120)} messageId=${sanitizeForLog(response.MessageId ?? 'unknown', 80)}`,
+          `[SES EMAIL SENT] kind=${sanitizeForLog(kind, 32)} messageId=${sanitizeForLog(response.MessageId ?? 'unknown', 80)}`,
         );
       }
     } catch (error) {
       console.error(
-        `[SES EMAIL ERROR] kind=${sanitizeForLog(kind, 32)} to=${sanitizeForLog(to, 120)} err=${sanitizeForLog(error)}`,
+        `[SES EMAIL ERROR] kind=${sanitizeForLog(kind, 32)} err=${sanitizeForLog(error)}`,
       );
       throw new AppError(
         'No fue posible enviar el correo transaccional en este momento.',
