@@ -49,6 +49,10 @@ const MAX_IDEMPOTENCY_CACHE_ENTRIES = 500;
 
 /** Margen de seguridad (60 s) tras la expiración en Mercado Pago antes de liberar el stock reservado. */
 const RESERVATION_RELEASE_BUFFER_MS = 60 * 1000;
+/** Retención (72 h) antes de purgar físicamente intentos abandonados de Mercado Pago sin pago acreditado. */
+const ABANDONED_MP_PURGE_RETENTION_MS = 72 * 60 * 60 * 1000;
+/** Frecuencia mínima (1 h) entre purgas automáticas para no sobrecargar PostgreSQL. */
+const ABANDONED_MP_PURGE_INTERVAL_MS = 60 * 60 * 1000;
 
 /**
  * Convierte una duración ISO 8601 soportada (`PT10M`, `PT1H`, `P1D`) a milisegundos.
@@ -118,6 +122,7 @@ export class OrdersService {
     CachedDirectCheckoutResponse
   >();
   private readonly reservationTtlMs: number;
+  private lastAbandonedPurgeAtMs = 0;
 
   constructor(
     private readonly ordersRepo: OrdersRepository,
@@ -298,10 +303,6 @@ export class OrdersService {
     const expiredOrders =
       await this.ordersRepo.findExpiredPendingMercadoPagoOrders(cutoffDate);
 
-    if (expiredOrders.length === 0) {
-      return 0;
-    }
-
     let releasedCount = 0;
 
     for (const expired of expiredOrders) {
@@ -322,6 +323,16 @@ export class OrdersService {
       if (wasCancelled) {
         releasedCount += 1;
       }
+    }
+
+    // Higiene automática: purga intentos MP abandonados (> 72 h sin pago) como máximo 1 vez por hora
+    const nowMs = now.getTime();
+    if (nowMs - this.lastAbandonedPurgeAtMs >= ABANDONED_MP_PURGE_INTERVAL_MS) {
+      this.lastAbandonedPurgeAtMs = nowMs;
+      const purgeCutoff = new Date(nowMs - ABANDONED_MP_PURGE_RETENTION_MS);
+      await this.ordersRepo
+        .purgeStaleAbandonedMercadoPagoOrders(purgeCutoff)
+        .catch(() => undefined);
     }
 
     return releasedCount;

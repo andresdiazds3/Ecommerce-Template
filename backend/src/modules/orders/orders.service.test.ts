@@ -155,6 +155,7 @@ describe('OrdersService — Mis Pedidos (HU-14) y Reserva Atómica Temporal (HU-
       findOpenPendingMercadoPagoOrders: vi.fn().mockResolvedValue([]),
       findOpenPendingMercadoPagoOrdersByCatalogTarget: vi.fn().mockResolvedValue([]),
       findExpiredPendingMercadoPagoOrders: vi.fn().mockResolvedValue([]),
+      purgeStaleAbandonedMercadoPagoOrders: vi.fn().mockResolvedValue(0),
       cancelPendingOrderAndRestoreStock: vi.fn().mockResolvedValue(true),
       createPendingOrder: vi.fn(),
       attachExternalCheckoutSession: vi.fn().mockResolvedValue(undefined),
@@ -1083,5 +1084,33 @@ describe('OrdersService — Mis Pedidos (HU-14) y Reserva Atómica Temporal (HU-
     await expect(
       service.updateAdminOrderStatus('ord-race', { status: 'PREPARING' }),
     ).rejects.toMatchObject({ statusCode: 409, code: 'CONFLICT' });
+  });
+
+  it('purga intentos abandonados de Mercado Pago (>72 h) con throttle de 1 h durante la limpieza automática', async () => {
+    const baseTime = new Date('2026-12-08T12:00:00Z');
+    await service.releaseExpiredMercadoPagoReservations(baseTime);
+
+    expect(ordersRepo.purgeStaleAbandonedMercadoPagoOrders).toHaveBeenCalledTimes(
+      1,
+    );
+    const firstCutoff = ordersRepo.purgeStaleAbandonedMercadoPagoOrders.mock
+      .calls[0]?.[0] as Date;
+    expect(firstCutoff.toISOString()).toBe('2026-12-05T12:00:00.000Z');
+
+    // Dentro de la misma hora no repite el deleteMany
+    await service.releaseExpiredMercadoPagoReservations(
+      new Date('2026-12-08T12:20:00Z'),
+    );
+    expect(ordersRepo.purgeStaleAbandonedMercadoPagoOrders).toHaveBeenCalledTimes(
+      1,
+    );
+
+    // Pasada 1 hora vuelve a ejecutar la purga
+    await service.releaseExpiredMercadoPagoReservations(
+      new Date('2026-12-08T13:05:00Z'),
+    );
+    expect(ordersRepo.purgeStaleAbandonedMercadoPagoOrders).toHaveBeenCalledTimes(
+      2,
+    );
   });
 });

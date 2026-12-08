@@ -57,6 +57,33 @@ const adminOrderSelect = {
   },
 };
 
+/**
+ * Excluye intentos abandonados de Mercado Pago (expirados o reemplazados sin pago acreditado)
+ * para evitar ruido en el panel admin, preservando siempre `PAID_OUT_OF_STOCK`, pedidos pagados
+ * que luego se cancelaron y pedidos de Transferencia/Contraentrega.
+ */
+const EXCLUDE_ABANDONED_MP_FOR_ADMIN: Prisma.OrderWhereInput = {
+  NOT: {
+    paymentMethod: 'MERCADO_PAGO',
+    status: 'CANCELLED',
+    mpPaymentId: null,
+    paidAt: null,
+  },
+};
+
+/**
+ * En `Mis Pedidos` (comprador) oculta tanto intentos abandonados (`CANCELLED`) como sesiones
+ * de pago aún abiertas sin acreditar (`PENDING`) de Mercado Pago.
+ */
+const EXCLUDE_UNPAID_MP_FOR_CUSTOMER: Prisma.OrderWhereInput = {
+  NOT: {
+    paymentMethod: 'MERCADO_PAGO',
+    status: { in: ['PENDING', 'CANCELLED'] },
+    mpPaymentId: null,
+    paidAt: null,
+  },
+};
+
 export class OrdersRepository {
   /**
    * Ejecuta un bloque de operaciones dentro de una transacción atómica ACID en PostgreSQL.
@@ -393,6 +420,26 @@ export class OrdersRepository {
     return result.count;
   }
 
+  /**
+   * Purga físicamente intentos abandonados de Mercado Pago (`CANCELLED` sin pago acreditado)
+   * con más de 72 h de antigüedad para mantener la tabla `orders` limpia sin afectar webhooks tardíos.
+   */
+  async purgeStaleAbandonedMercadoPagoOrders(
+    cutoffDate: Date,
+    tx: DbClient = prisma,
+  ): Promise<number> {
+    const result = await tx.order.deleteMany({
+      where: {
+        paymentMethod: 'MERCADO_PAGO',
+        status: 'CANCELLED',
+        mpPaymentId: null,
+        paidAt: null,
+        updatedAt: { lte: cutoffDate },
+      },
+    });
+    return result.count;
+  }
+
   /** Lista paginada de pedidos pertenecientes al usuario autenticado (HU-14). */
   async findByUserId(
     userId: string,
@@ -400,7 +447,10 @@ export class OrdersRepository {
     limit: number,
     db: DbClient = prisma,
   ) {
-    const where = { userId };
+    const where: Prisma.OrderWhereInput = {
+      userId,
+      ...EXCLUDE_UNPAID_MP_FOR_CUSTOMER,
+    };
 
     const [items, total] = await Promise.all([
       db.order.findMany({
@@ -436,7 +486,9 @@ export class OrdersRepository {
     query: AdminOrdersQueryDto,
     db: DbClient = prisma,
   ) {
-    const where: Prisma.OrderWhereInput = {};
+    const where: Prisma.OrderWhereInput = {
+      ...EXCLUDE_ABANDONED_MP_FOR_ADMIN,
+    };
 
     if (query.status) {
       where.status = query.status;
@@ -473,6 +525,7 @@ export class OrdersRepository {
   async getAdminStatusCounts(db: DbClient = prisma) {
     return db.order.groupBy({
       by: ['status'],
+      where: EXCLUDE_ABANDONED_MP_FOR_ADMIN,
       _count: { _all: true },
     });
   }
