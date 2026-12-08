@@ -203,6 +203,10 @@ export class MercadoPagoPaymentProvider implements IPaymentProvider {
       config: {
         statement_descriptor: this.statementDescriptor,
         ...(onlineConfig ? { online: onlineConfig } : {}),
+        // Excluye medios offline tipo cupón (Efecty) incompatibles con reserva corta de 10 min
+        payment_method: {
+          not_allowed_types: ['ticket'],
+        },
       },
     };
 

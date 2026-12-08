@@ -108,6 +108,9 @@ describe('MercadoPagoPaymentProvider — Orders API (/v1/orders)', () => {
           auto_return: 'approved',
           callback_url: 'https://api.horizon.co/api/webhooks/mercadopago',
         },
+        payment_method: {
+          not_allowed_types: ['ticket'],
+        },
       },
     });
   });
