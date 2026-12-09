@@ -41,8 +41,8 @@ RUN npm ci && npm cache clean --force
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
-COPY --from=builder /app/scripts ./scripts
-COPY --from=builder /app/src/generated ./src/generated
+COPY --from=builder /app/src ./src
+COPY scripts ./scripts
 
 # Ejecutar bajo usuario sin privilegios de root
 RUN chown -R node:node /app
