@@ -37,6 +37,8 @@ lerna-debug.log*
 prisma/generated/
 src/generated/
 *.sql
+!backend/prisma/migrations/**/*.sql
+!prisma/migrations/**/*.sql
 *.sql.gz
 *.dump
 *.backup
