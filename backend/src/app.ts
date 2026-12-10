@@ -10,6 +10,7 @@ import {
   publicCategoriesRouter,
 } from './modules/categories/categories.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
+import { ordersService } from './modules/orders/orders.container.js';
 import {
   adminOrdersRouter,
   checkoutRouter,
@@ -28,6 +29,7 @@ import {
   errorHandler,
   notFoundHandler,
 } from './shared/middlewares/error.middleware.js';
+import { createLazyReservationSweepMiddleware } from './shared/middlewares/lazyReservationSweep.middleware.js';
 
 /**
  * Crea y configura la instancia principal de Express.
@@ -56,11 +58,15 @@ export function createApp() {
   // Logging HTTP según entorno
   app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
+  const lazyReservationSweep = createLazyReservationSweepMiddleware(() =>
+    ordersService.releaseExpiredMercadoPagoReservations(),
+  );
+
   // Rutas base y módulos de negocio
   app.use('/health', healthRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/categories', publicCategoriesRouter);
-  app.use('/api/products', publicProductsRouter);
+  app.use('/api/products', lazyReservationSweep, publicProductsRouter);
   app.use('/api/settings', publicSettingsRouter);
   app.use('/api/checkout', checkoutRouter);
   app.use('/api/orders', customerOrdersRouter);
