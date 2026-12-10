@@ -1,5 +1,4 @@
 import {
-  Badge,
   Button,
   Card,
   Dialog,
@@ -8,7 +7,7 @@ import {
   Selector,
   TextInput,
 } from '@astryxdesign/core';
-import { Plus, Search, Trash2 } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { adminCategoriesApi } from '@/features/admin/categories/api/adminCategories.api';
 import type { AdminCategoryItem } from '@/features/admin/categories/dto/adminCategories.dto';
@@ -31,6 +30,7 @@ import {
 } from '@/features/admin/products/dto/adminProducts.dto';
 import { extractApiErrorMessage } from '@/features/auth/api/auth.api';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
+import { StatusTag } from '@/shared/components/ui/StatusTag';
 import { formatCancelledCheckoutsNotice } from '@/shared/utils/adminFeedback';
 import { formatCOP } from '@/shared/utils/currency';
 
@@ -607,18 +607,19 @@ export function AdminProductsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Badge
+          <StatusTag
             label={`${activeProductsCount} activo${activeProductsCount === 1 ? '' : 's'}`}
-            variant="neutral"
+            tone="neutral"
+            showIndicator
           />
-          <Badge
+          <StatusTag
             label={`${onSaleProductsCount} en oferta`}
-            variant={onSaleProductsCount > 0 ? 'info' : 'neutral'}
+            tone={onSaleProductsCount > 0 ? 'solid' : 'subtle'}
           />
           {trackInventory ? (
-            <Badge label={`${totalStockUnits} uds.`} variant="success" />
+            <StatusTag label={`${totalStockUnits} uds.`} tone="emphasis" />
           ) : (
-            <Badge label="Sin control de stock" variant="info" />
+            <StatusTag label="Sin control de stock" tone="subtle" />
           )}
           <Button
             label="Nuevo producto"
@@ -863,18 +864,16 @@ export function AdminProductsPage() {
       >
         {activeModal?.type === 'delete' ? (
           <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white">
-                <Trash2 className="h-4 w-4" />
-              </div>
-              <div>
-                <h2 className="text-base font-semibold text-zinc-950">
-                  Eliminar producto
-                </h2>
-                <p className="text-xs text-zinc-500">
-                  Esta acción no se puede deshacer
-                </p>
-              </div>
+            <div>
+              <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-400 uppercase">
+                Confirmación
+              </p>
+              <h2 className="mt-0.5 text-base font-semibold text-zinc-950">
+                Eliminar producto
+              </h2>
+              <p className="text-xs text-zinc-500">
+                Esta acción no se puede deshacer
+              </p>
             </div>
 
             <Divider />

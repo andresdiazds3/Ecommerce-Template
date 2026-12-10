@@ -1,4 +1,4 @@
-import { Badge, Button } from '@astryxdesign/core';
+import { Button } from '@astryxdesign/core';
 import {
   FolderTree,
   LogOut,
@@ -36,23 +36,25 @@ export function AdminLayout() {
   return (
     <div className="flex min-h-screen flex-col bg-zinc-50 text-zinc-950 lg:flex-row">
       {/* Sidebar escritorio */}
-      <aside className="hidden w-64 shrink-0 flex-col justify-between bg-black p-6 text-white lg:flex">
+      <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-zinc-900 bg-black p-6 text-white lg:flex">
         <div className="space-y-8">
-          <div className="space-y-3">
+          <div className="space-y-3 border-b border-white/10 pb-5">
             <BrandMark inverted size="sm" showTagline />
-            <Badge label="Panel Administrativo" variant="neutral" />
+            <p className="font-mono text-[10px] tracking-[0.2em] text-zinc-400 uppercase">
+              ADMIN // CONTROL PANEL
+            </p>
           </div>
 
-          <nav className="space-y-1.5">
+          <nav className="space-y-1">
             {ADMIN_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                  `flex items-center gap-3 rounded-[4px] border px-3 py-2.5 text-sm font-medium transition-colors ${
                     isActive
-                      ? 'bg-white text-black'
-                      : 'text-zinc-400 hover:bg-white/10 hover:text-white'
+                      ? 'border-white bg-white text-black'
+                      : 'border-transparent text-zinc-400 hover:border-white/15 hover:bg-white/[0.05] hover:text-white'
                   }`
                 }
               >
@@ -126,10 +128,10 @@ export function AdminLayout() {
               key={to}
               to={to}
               className={({ isActive }) =>
-                `rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                `rounded-[3px] border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                   isActive
-                    ? 'bg-white text-black'
-                    : 'bg-white/10 text-zinc-300 hover:bg-white/20'
+                    ? 'border-white bg-white text-black'
+                    : 'border-white/15 bg-transparent text-zinc-300 hover:border-white/40 hover:text-white'
                 }`
               }
             >

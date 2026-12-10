@@ -1,5 +1,4 @@
 import {
-  Badge,
   Button,
   Card,
   Dialog,
@@ -40,7 +39,27 @@ import {
   type PaymentMethod,
 } from '@/features/orders/dto/orders.dto';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
+import {
+  StatusTag,
+  type StatusTagTone,
+} from '@/shared/components/ui/StatusTag';
 import { formatCOP } from '@/shared/utils/currency';
+
+function getOrderStatusTone(status: OrderStatus): StatusTagTone {
+  switch (status) {
+    case 'PAID':
+    case 'DELIVERED':
+      return 'solid';
+    case 'PREPARING':
+    case 'SHIPPED':
+      return 'emphasis';
+    case 'PAID_OUT_OF_STOCK':
+    case 'CANCELLED':
+      return 'danger';
+    default:
+      return 'neutral';
+  }
+}
 
 const STATUS_OPTIONS: Array<{ value: '' | OrderStatus; label: string }> = [
   { value: '', label: 'Todos los estados' },
@@ -348,40 +367,66 @@ export function AdminOrdersPage() {
         />
       </div>
 
-      {/* Tarjetas KPI con filtro rápido en 1 clic */}
+      {/* Tarjetas KPI monocromáticas con filtro rápido en 1 clic */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <button
           type="button"
           onClick={() => handleQuickStatusFilter('')}
-          className={`rounded-xl border p-4 text-left transition-colors ${
+          className={`rounded-[4px] border p-4 text-left transition-colors ${
             statusFilter === ''
               ? 'border-zinc-950 bg-zinc-950 text-white'
-              : 'border-zinc-200 bg-white text-zinc-950 hover:border-zinc-400'
+              : 'border-zinc-200 bg-white text-zinc-950 hover:border-zinc-950'
           }`}
         >
-          <p
-            className={`text-[11px] font-medium uppercase tracking-wider ${
-              statusFilter === '' ? 'text-zinc-300' : 'text-zinc-500'
-            }`}
-          >
-            Total pedidos
-          </p>
-          <p className="mt-1 text-2xl font-bold">{counts.all}</p>
+          <div className="flex items-center justify-between">
+            <p
+              className={`font-mono text-[10px] font-medium uppercase tracking-[0.14em] ${
+                statusFilter === '' ? 'text-zinc-300' : 'text-zinc-500'
+              }`}
+            >
+              Total pedidos
+            </p>
+            <span
+              className={`font-mono text-[10px] ${
+                statusFilter === '' ? 'text-zinc-500' : 'text-zinc-300'
+              }`}
+            >
+              01
+            </span>
+          </div>
+          <p className="mt-2 font-mono text-2xl font-bold">{counts.all}</p>
         </button>
 
         <button
           type="button"
           onClick={() => handleQuickStatusFilter('PENDING_TRANSFER')}
-          className={`rounded-xl border p-4 text-left transition-colors ${
+          className={`rounded-[4px] border p-4 text-left transition-colors ${
             statusFilter === 'PENDING_TRANSFER'
-              ? 'border-amber-600 bg-amber-50'
-              : 'border-zinc-200 bg-white hover:border-amber-400'
+              ? 'border-zinc-950 bg-zinc-950 text-white'
+              : 'border-zinc-200 bg-white text-zinc-950 hover:border-zinc-950'
           }`}
         >
-          <p className="text-[11px] font-medium uppercase tracking-wider text-amber-700">
-            Por transferencia
-          </p>
-          <p className="mt-1 text-2xl font-bold text-zinc-950">
+          <div className="flex items-center justify-between">
+            <p
+              className={`font-mono text-[10px] font-medium uppercase tracking-[0.14em] ${
+                statusFilter === 'PENDING_TRANSFER'
+                  ? 'text-zinc-300'
+                  : 'text-zinc-500'
+              }`}
+            >
+              Por transferencia
+            </p>
+            <span
+              className={`font-mono text-[10px] ${
+                statusFilter === 'PENDING_TRANSFER'
+                  ? 'text-zinc-500'
+                  : 'text-zinc-300'
+              }`}
+            >
+              02
+            </span>
+          </div>
+          <p className="mt-2 font-mono text-2xl font-bold">
             {counts.pendingTransfer}
           </p>
         </button>
@@ -389,36 +434,66 @@ export function AdminOrdersPage() {
         <button
           type="button"
           onClick={() => handleQuickStatusFilter('PAID')}
-          className={`rounded-xl border p-4 text-left transition-colors ${
+          className={`rounded-[4px] border p-4 text-left transition-colors ${
             statusFilter === 'PAID'
-              ? 'border-emerald-600 bg-emerald-50'
-              : 'border-zinc-200 bg-white hover:border-emerald-400'
+              ? 'border-zinc-950 bg-zinc-950 text-white'
+              : 'border-zinc-200 bg-white text-zinc-950 hover:border-zinc-950'
           }`}
         >
-          <p className="text-[11px] font-medium uppercase tracking-wider text-emerald-700">
-            Pagados
-          </p>
-          <p className="mt-1 text-2xl font-bold text-zinc-950">{counts.paid}</p>
+          <div className="flex items-center justify-between">
+            <p
+              className={`font-mono text-[10px] font-medium uppercase tracking-[0.14em] ${
+                statusFilter === 'PAID' ? 'text-zinc-300' : 'text-zinc-500'
+              }`}
+            >
+              Pagados
+            </p>
+            <span
+              className={`font-mono text-[10px] ${
+                statusFilter === 'PAID' ? 'text-zinc-500' : 'text-zinc-300'
+              }`}
+            >
+              03
+            </span>
+          </div>
+          <p className="mt-2 font-mono text-2xl font-bold">{counts.paid}</p>
         </button>
 
         <button
           type="button"
           onClick={() => handleQuickStatusFilter('PAID_OUT_OF_STOCK')}
-          className={`rounded-xl border p-4 text-left transition-colors ${
+          className={`rounded-[4px] border p-4 text-left transition-colors ${
             statusFilter === 'PAID_OUT_OF_STOCK'
-              ? 'border-red-600 bg-red-50'
+              ? 'border-zinc-950 bg-zinc-950 text-white'
               : counts.paidOutOfStock > 0
-                ? 'border-red-300 bg-red-50/50 hover:border-red-500'
-                : 'border-zinc-200 bg-white hover:border-zinc-400'
+                ? 'border-zinc-900 bg-zinc-100 text-zinc-950 hover:bg-zinc-200/70'
+                : 'border-zinc-200 bg-white text-zinc-950 hover:border-zinc-950'
           }`}
         >
-          <p className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wider text-red-700">
-            {counts.paidOutOfStock > 0 ? (
-              <AlertTriangle className="h-3.5 w-3.5" />
-            ) : null}
-            Alerta sin stock
-          </p>
-          <p className="mt-1 text-2xl font-bold text-zinc-950">
+          <div className="flex items-center justify-between">
+            <p
+              className={`flex items-center gap-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] ${
+                statusFilter === 'PAID_OUT_OF_STOCK'
+                  ? 'text-zinc-300'
+                  : 'text-zinc-600'
+              }`}
+            >
+              {counts.paidOutOfStock > 0 ? (
+                <AlertTriangle className="h-3.5 w-3.5" />
+              ) : null}
+              Alerta sin stock
+            </p>
+            <span
+              className={`font-mono text-[10px] ${
+                statusFilter === 'PAID_OUT_OF_STOCK'
+                  ? 'text-zinc-500'
+                  : 'text-zinc-300'
+              }`}
+            >
+              04
+            </span>
+          </div>
+          <p className="mt-2 font-mono text-2xl font-bold">
             {counts.paidOutOfStock}
           </p>
         </button>
@@ -545,13 +620,14 @@ export function AdminOrdersPage() {
                       <span className="font-mono text-sm font-bold text-zinc-950">
                         {order.orderNumber}
                       </span>
-                      <Badge
+                      <StatusTag
                         label={statusMeta.label}
-                        variant={statusMeta.variant}
+                        tone={getOrderStatusTone(order.status)}
+                        showIndicator
                       />
-                      <Badge
+                      <StatusTag
                         label={PAYMENT_METHOD_LABELS[order.paymentMethod]}
-                        variant="neutral"
+                        tone="subtle"
                       />
                     </div>
 
@@ -592,7 +668,7 @@ export function AdminOrdersPage() {
                         href={order.whatsappUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#25D366] px-3 text-xs font-semibold text-zinc-950 transition-opacity hover:opacity-90"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-zinc-950 bg-zinc-950 px-3 text-xs font-medium text-white transition-colors hover:bg-zinc-800"
                       >
                         <MessageCircle className="h-3.5 w-3.5" />
                         WhatsApp
@@ -645,13 +721,14 @@ export function AdminOrdersPage() {
                   <h2 className="font-mono text-base font-bold text-zinc-950">
                     {selectedOrder.orderNumber}
                   </h2>
-                  <Badge
+                  <StatusTag
                     label={ORDER_STATUS_META[selectedOrder.status].label}
-                    variant={ORDER_STATUS_META[selectedOrder.status].variant}
+                    tone={getOrderStatusTone(selectedOrder.status)}
+                    showIndicator
                   />
-                  <Badge
+                  <StatusTag
                     label={PAYMENT_METHOD_LABELS[selectedOrder.paymentMethod]}
-                    variant="neutral"
+                    tone="subtle"
                   />
                 </div>
                 <p className="text-xs text-zinc-500">
@@ -681,7 +758,7 @@ export function AdminOrdersPage() {
               href={selectedOrder.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#25D366] px-4 py-2.5 text-sm font-semibold text-zinc-950 shadow-xs transition-opacity hover:opacity-90"
+              className="flex w-full items-center justify-center gap-2 rounded-[4px] bg-zinc-950 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-zinc-800"
             >
               <MessageCircle className="h-4 w-4" />
               Contactar a {selectedOrder.customerName.split(' ')[0]} por
@@ -751,7 +828,7 @@ export function AdminOrdersPage() {
                 <span>{formatCOP(selectedOrder.subtotal)}</span>
               </div>
               {selectedOrder.discountTotal > 0 ? (
-                <div className="flex justify-between font-medium text-emerald-700">
+                <div className="flex justify-between font-medium text-zinc-950">
                   <span>Descuentos</span>
                   <span>-{formatCOP(selectedOrder.discountTotal)}</span>
                 </div>
@@ -834,7 +911,7 @@ export function AdminOrdersPage() {
                 </div>
 
                 {confirmCancel ? (
-                  <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+                  <div className="space-y-2 rounded-[4px] border border-zinc-900 bg-zinc-50 p-3 text-xs text-zinc-900">
                     <p className="font-semibold">
                       ¿Confirmas cancelar el pedido {selectedOrder.orderNumber}?
                     </p>

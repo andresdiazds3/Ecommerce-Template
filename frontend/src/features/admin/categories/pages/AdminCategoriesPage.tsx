@@ -1,5 +1,4 @@
 import {
-  Badge,
   Button,
   Card,
   Dialog,
@@ -9,7 +8,7 @@ import {
   TextArea,
   TextInput,
 } from '@astryxdesign/core';
-import { FolderPlus, FolderTree, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { adminCategoriesApi } from '@/features/admin/categories/api/adminCategories.api';
 import {
@@ -18,6 +17,7 @@ import {
 } from '@/features/admin/categories/dto/adminCategories.dto';
 import { extractApiErrorMessage } from '@/features/auth/api/auth.api';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
+import { StatusTag } from '@/shared/components/ui/StatusTag';
 import { formatCancelledCheckoutsNotice } from '@/shared/utils/adminFeedback';
 import { FormField } from '@/shared/components/ui/FormField';
 import { mapZodFieldErrors } from '@/shared/utils/zodErrors';
@@ -246,11 +246,12 @@ export function AdminCategoriesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Badge
+          <StatusTag
             label={`${activeCount} activa${activeCount === 1 ? '' : 's'}`}
-            variant="success"
+            tone="solid"
+            showIndicator
           />
-          <Badge label={`${categories.length} total`} variant="neutral" />
+          <StatusTag label={`${categories.length} total`} tone="neutral" />
           <Button
             label="Nueva categoría"
             variant="primary"
@@ -339,36 +340,32 @@ export function AdminCategoriesPage() {
                     key={category.id}
                     className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-zinc-50/60 sm:flex-row sm:items-center sm:justify-between sm:px-5"
                   >
-                    <div className="flex min-w-0 items-start gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-100 text-zinc-700">
-                        <FolderTree className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="truncate text-sm font-semibold text-zinc-950">
-                            {category.name}
-                          </p>
-                          <Badge
-                            label={category.isActive ? 'Activa' : 'Inactiva'}
-                            variant={category.isActive ? 'success' : 'error'}
-                          />
-                          <Badge
-                            label={`${category._count.products} prod.`}
-                            variant="neutral"
-                          />
-                        </div>
-                        <p className="font-mono text-xs text-zinc-500">
-                          /{category.slug}
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-sm font-semibold text-zinc-950">
+                          {category.name}
                         </p>
-                        {category.description ? (
-                          <p className="text-xs text-zinc-600">
-                            {category.description}
-                          </p>
-                        ) : null}
+                        <StatusTag
+                          label={category.isActive ? 'Activa' : 'Inactiva'}
+                          tone={category.isActive ? 'solid' : 'subtle'}
+                          showIndicator
+                        />
+                        <StatusTag
+                          label={`${category._count.products} prod.`}
+                          tone="neutral"
+                        />
                       </div>
+                      <p className="font-mono text-xs text-zinc-500">
+                        /{category.slug}
+                      </p>
+                      {category.description ? (
+                        <p className="text-xs text-zinc-600">
+                          {category.description}
+                        </p>
+                      ) : null}
                     </div>
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-2 pl-13 sm:pl-0">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
                       <Button
                         label="Editar"
                         variant="ghost"
@@ -440,20 +437,18 @@ export function AdminCategoriesPage() {
         {activeModal?.type === 'form' ? (
           <div className="space-y-5">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-black text-white">
-                  <FolderPlus className="h-4 w-4" />
-                </div>
-                <div className="min-w-0">
-                  <h2 className="text-base font-semibold text-zinc-950">
-                    {activeModal.category
-                      ? 'Editar categoría'
-                      : 'Nueva categoría'}
-                  </h2>
-                  <p className="text-xs text-zinc-500">
-                    El slug URL se genera automáticamente
-                  </p>
-                </div>
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-400 uppercase">
+                  Catálogo
+                </p>
+                <h2 className="mt-0.5 text-base font-semibold text-zinc-950">
+                  {activeModal.category
+                    ? 'Editar categoría'
+                    : 'Nueva categoría'}
+                </h2>
+                <p className="text-xs text-zinc-500">
+                  El slug URL se genera automáticamente
+                </p>
               </div>
 
               <Button
@@ -529,18 +524,16 @@ export function AdminCategoriesPage() {
       >
         {activeModal?.type === 'delete' ? (
           <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white">
-                <Trash2 className="h-4 w-4" />
-              </div>
-              <div>
-                <h2 className="text-base font-semibold text-zinc-950">
-                  Eliminar categoría
-                </h2>
-                <p className="text-xs text-zinc-500">
-                  Esta acción no se puede deshacer
-                </p>
-              </div>
+            <div>
+              <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-400 uppercase">
+                Confirmación
+              </p>
+              <h2 className="mt-0.5 text-base font-semibold text-zinc-950">
+                Eliminar categoría
+              </h2>
+              <p className="text-xs text-zinc-500">
+                Esta acción no se puede deshacer
+              </p>
             </div>
 
             <Divider />

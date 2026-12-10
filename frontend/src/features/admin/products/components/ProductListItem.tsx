@@ -1,4 +1,4 @@
-import { Badge, Button, Switch } from '@astryxdesign/core';
+import { Button, Switch } from '@astryxdesign/core';
 import {
   Boxes,
   ChevronDown,
@@ -16,6 +16,7 @@ import {
   hasProductOrders,
   type AdminProductItem,
 } from '@/features/admin/products/dto/adminProducts.dto';
+import { StatusTag, type StatusTagTone } from '@/shared/components/ui/StatusTag';
 import { formatCOP } from '@/shared/utils/currency';
 
 interface ProductListItemProps {
@@ -77,8 +78,8 @@ export function ProductListItem({
     discountedVariantsCount > 0 &&
     discountedVariantsCount < product.variants.length;
 
-  const stockBadgeVariant =
-    productStock === 0 ? 'error' : productStock <= 5 ? 'warning' : 'success';
+  const stockBadgeTone: StatusTagTone =
+    productStock === 0 ? 'danger' : productStock <= 5 ? 'emphasis' : 'neutral';
 
   return (
     <div
@@ -128,19 +129,20 @@ export function ProductListItem({
                 <p className="truncate text-sm font-semibold text-zinc-950">
                   {product.name}
                 </p>
-                <Badge
+                <StatusTag
                   label={product.isActive ? 'Activo' : 'Inactivo'}
-                  variant={product.isActive ? 'success' : 'error'}
+                  tone={product.isActive ? 'solid' : 'subtle'}
+                  showIndicator
                 />
-                <Badge label={product.category.name} variant="neutral" />
+                <StatusTag label={product.category.name} tone="neutral" />
                 {product.pricing.hasActiveDiscount ? (
-                  <Badge
+                  <StatusTag
                     label={
                       isPartialDiscount
                         ? `-${product.pricing.discountPercent}% (${discountedVariantsCount}/${product.variants.length} var.)`
                         : `-${product.pricing.discountPercent}%`
                     }
-                    variant="info"
+                    tone="emphasis"
                   />
                 ) : null}
               </div>
@@ -178,14 +180,16 @@ export function ProductListItem({
               </p>
               <div className="mt-0.5 flex items-center gap-1.5">
                 {trackInventory ? (
-                  <Badge
+                  <StatusTag
                     label={`${productStock} uds.`}
-                    variant={stockBadgeVariant}
+                    tone={stockBadgeTone}
+                    showIndicator
                   />
                 ) : (
-                  <Badge
+                  <StatusTag
                     label={product.isActive ? 'Disponible' : 'Oculto'}
-                    variant={product.isActive ? 'success' : 'neutral'}
+                    tone={product.isActive ? 'neutral' : 'subtle'}
+                    showIndicator
                   />
                 )}
                 <span className="text-xs text-zinc-500">

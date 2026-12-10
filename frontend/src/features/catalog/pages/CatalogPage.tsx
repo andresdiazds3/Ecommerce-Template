@@ -179,38 +179,65 @@ export function CatalogPage() {
 
   return (
     <div className="space-y-8">
-      {/* Encabezado editorial */}
-      <div className="space-y-2 border-b border-zinc-200/80 pb-6">
-        <p className="text-[11px] font-semibold tracking-[0.18em] text-zinc-400 uppercase">
-          Colección
-        </p>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
-          <h1 className="text-3xl font-semibold tracking-tight text-zinc-950 sm:text-4xl">
-            {activeCategory ? activeCategory.name : 'Catálogo'}
-          </h1>
-          <p className="text-xs text-zinc-500">
-            {isLoading
-              ? 'Actualizando...'
-              : `${pagination.total} producto${pagination.total === 1 ? '' : 's'}`}
-          </p>
+      {/* Encabezado editorial — versión oscura de alto contraste cuando se filtran Ofertas */}
+      {onSaleOnly ? (
+        <div className="relative overflow-hidden rounded-[6px] border border-zinc-900 bg-black px-6 py-8 text-white sm:px-8 sm:py-10">
+          <div
+            aria-hidden="true"
+            className="hz-hero-grid pointer-events-none absolute inset-0 opacity-45"
+          />
+          <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-2">
+              <p className="font-mono text-[10px] font-medium tracking-[0.22em] text-zinc-400 uppercase">
+                OFERTAS // PRECIOS ESPECIALES
+              </p>
+              <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                {activeCategory ? `Ofertas · ${activeCategory.name}` : 'Ofertas de temporada'}
+              </h1>
+              <p className="max-w-xl text-xs leading-relaxed text-zinc-400 sm:text-sm">
+                Selección activa con descuento directo en pesos colombianos.
+              </p>
+            </div>
+            <p className="font-mono text-xs tracking-wider text-zinc-300 uppercase">
+              {isLoading
+                ? 'Actualizando...'
+                : `${pagination.total} producto${pagination.total === 1 ? '' : 's'}`}
+            </p>
+          </div>
         </div>
-        {activeCategory?.description ? (
-          <p className="max-w-2xl text-sm text-zinc-600">
-            {activeCategory.description}
+      ) : (
+        <div className="space-y-2 border-b border-zinc-200/80 pb-6">
+          <p className="font-mono text-[10px] font-medium tracking-[0.2em] text-zinc-400 uppercase">
+            Colección
           </p>
-        ) : null}
-      </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
+            <h1 className="text-3xl font-semibold tracking-tight text-zinc-950 sm:text-4xl">
+              {activeCategory ? activeCategory.name : 'Catálogo'}
+            </h1>
+            <p className="font-mono text-xs text-zinc-500">
+              {isLoading
+                ? 'Actualizando...'
+                : `${pagination.total} producto${pagination.total === 1 ? '' : 's'}`}
+            </p>
+          </div>
+          {activeCategory?.description ? (
+            <p className="max-w-2xl text-sm text-zinc-600">
+              {activeCategory.description}
+            </p>
+          ) : null}
+        </div>
+      )}
 
-      {/* Pills horizontales de categorías */}
+      {/* Pestañas arquitectónicas de categorías (sin pills/círculos genéricos) */}
       {categories.length > 0 ? (
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
           <button
             type="button"
             onClick={() => updateParam('category', null)}
-            className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+            className={`shrink-0 rounded-[3px] border px-3.5 py-1.5 text-xs font-medium tracking-wide transition-colors ${
               !categorySlug
-                ? 'bg-zinc-950 text-white'
-                : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+                ? 'border-zinc-950 bg-zinc-950 text-white'
+                : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-950 hover:text-zinc-950'
             }`}
           >
             Todos
@@ -222,10 +249,10 @@ export function CatalogPage() {
                 key={cat.id}
                 type="button"
                 onClick={() => updateParam('category', cat.slug)}
-                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+                className={`shrink-0 rounded-[3px] border px-3.5 py-1.5 text-xs font-medium tracking-wide transition-colors ${
                   isActive
-                    ? 'bg-zinc-950 text-white'
-                    : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+                    ? 'border-zinc-950 bg-zinc-950 text-white'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-950 hover:text-zinc-950'
                 }`}
               >
                 {cat.name}
@@ -290,14 +317,14 @@ export function CatalogPage() {
         </div>
       </div>
 
-      {/* Chips de filtros activos con limpieza en 1 toque */}
+      {/* Etiquetas de filtros activos con limpieza en 1 toque */}
       {hasActiveFilters ? (
         <div className="flex flex-wrap items-center gap-2">
           {activeCategory ? (
             <button
               type="button"
               onClick={() => updateParam('category', null)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3 py-1 text-xs text-zinc-800 hover:border-zinc-950"
+              className="inline-flex items-center gap-1.5 rounded-[3px] border border-zinc-300 bg-white px-2.5 py-1 text-xs text-zinc-800 hover:border-zinc-950"
             >
               <span>Categoría: {activeCategory.name}</span>
               <X className="h-3 w-3" />
@@ -310,7 +337,7 @@ export function CatalogPage() {
                 setSearchInput('');
                 updateParam('search', null);
               }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3 py-1 text-xs text-zinc-800 hover:border-zinc-950"
+              className="inline-flex items-center gap-1.5 rounded-[3px] border border-zinc-300 bg-white px-2.5 py-1 text-xs text-zinc-800 hover:border-zinc-950"
             >
               <span>Búsqueda: &ldquo;{urlSearch}&rdquo;</span>
               <X className="h-3 w-3" />
@@ -320,7 +347,7 @@ export function CatalogPage() {
             <button
               type="button"
               onClick={() => updateParam('onSale', null)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3 py-1 text-xs text-zinc-800 hover:border-zinc-950"
+              className="inline-flex items-center gap-1.5 rounded-[3px] border border-zinc-950 bg-zinc-950 px-2.5 py-1 text-xs text-white hover:bg-zinc-800"
             >
               <span>Solo ofertas</span>
               <X className="h-3 w-3" />

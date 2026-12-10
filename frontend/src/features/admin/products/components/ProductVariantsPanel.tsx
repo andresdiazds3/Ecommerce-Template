@@ -1,5 +1,5 @@
-import { Badge, Button, Card, Divider, TextInput } from '@astryxdesign/core';
-import { Boxes, Check, Minus, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Button, Card, Divider, TextInput } from '@astryxdesign/core';
+import { Check, Minus, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import {
   getActiveProductStock,
@@ -9,6 +9,7 @@ import {
   type VariantFormValues,
 } from '@/features/admin/products/dto/adminProducts.dto';
 import { FormField } from '@/shared/components/ui/FormField';
+import { StatusTag, type StatusTagTone } from '@/shared/components/ui/StatusTag';
 import { formatCOP } from '@/shared/utils/currency';
 import { mapZodFieldErrors } from '@/shared/utils/zodErrors';
 
@@ -142,20 +143,18 @@ export function ProductVariantsPanel({
     <Card elevation="low" padding={5} width="100%">
       <div className="space-y-5">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black text-white">
-              <Boxes className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="truncate text-base font-semibold text-zinc-950">
-                {trackInventory ? 'Variantes e inventario' : 'Variantes'}
-              </h2>
-              <p className="truncate text-xs text-zinc-500">
-                {trackInventory
-                  ? `${product.name} · ${totalActiveStock} uds. disponibles`
-                  : `${product.name} · Sin control de inventario (por estado Activa/Inactiva)`}
-              </p>
-            </div>
+          <div className="min-w-0">
+            <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-400 uppercase">
+              SKU & Stock
+            </p>
+            <h2 className="mt-0.5 truncate text-base font-semibold text-zinc-950">
+              {trackInventory ? 'Variantes e inventario' : 'Variantes'}
+            </h2>
+            <p className="truncate text-xs text-zinc-500">
+              {trackInventory
+                ? `${product.name} · ${totalActiveStock} uds. disponibles`
+                : `${product.name} · Sin control de inventario (por estado Activa/Inactiva)`}
+            </p>
           </div>
 
           <Button
@@ -278,12 +277,12 @@ export function ProductVariantsPanel({
                 draft !== undefined && draft !== String(variant.stock);
               const hasOrders = variant._count.orderItems > 0;
 
-              const stockBadgeVariant =
+              const stockBadgeTone: StatusTagTone =
                 variant.stock === 0
-                  ? 'error'
+                  ? 'danger'
                   : variant.stock <= 5
-                    ? 'warning'
-                    : 'success';
+                    ? 'emphasis'
+                    : 'neutral';
 
               return (
                 <div
@@ -295,20 +294,22 @@ export function ProductVariantsPanel({
                       <p className="truncate text-sm font-semibold text-zinc-950">
                         {variant.label}
                       </p>
-                      <Badge
+                      <StatusTag
                         label={variant.isActive ? 'Activa' : 'Inactiva'}
-                        variant={variant.isActive ? 'success' : 'error'}
+                        tone={variant.isActive ? 'solid' : 'subtle'}
+                        showIndicator
                       />
                       {trackInventory ? (
-                        <Badge
+                        <StatusTag
                           label={`${variant.stock} uds.`}
-                          variant={stockBadgeVariant}
+                          tone={stockBadgeTone}
+                          showIndicator
                         />
                       ) : null}
                       {variant.priceOverride != null ? (
-                        <Badge
+                        <StatusTag
                           label={formatCOP(variant.priceOverride)}
-                          variant="info"
+                          tone="emphasis"
                         />
                       ) : null}
                     </div>

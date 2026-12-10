@@ -1,4 +1,4 @@
-import { Badge, Button, Divider, Skeleton } from '@astryxdesign/core';
+import { Button, Divider, Skeleton } from '@astryxdesign/core';
 import {
   ArrowLeft,
   Check,
@@ -21,6 +21,7 @@ import type {
 import { useCartStore } from '@/features/cart/store/cart.store';
 import { extractApiErrorMessage } from '@/features/auth/api/auth.api';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
+import { StatusTag } from '@/shared/components/ui/StatusTag';
 import { formatCOP } from '@/shared/utils/currency';
 
 /**
@@ -242,9 +243,9 @@ export function ProductDetailPage() {
                   <span className="text-sm text-zinc-400 line-through">
                     {formatCOP(activePricing.basePrice)}
                   </span>
-                  <Badge
+                  <StatusTag
                     label={`Ahorras ${formatCOP(activePricing.discountAmount)}`}
-                    variant="success"
+                    tone="solid"
                   />
                 </>
               ) : null}
@@ -261,23 +262,23 @@ export function ProductDetailPage() {
             onSelectVariant={handleSelectVariant}
           />
 
-          {/* Disponibilidad */}
+          {/* Disponibilidad monocromática */}
           <div className="flex items-center gap-2 text-xs">
             <span
-              className={`h-2 w-2 rounded-full ${
+              className={`h-2 w-2 rounded-[1px] ${
                 isOutOfStock
-                  ? 'bg-red-500'
+                  ? 'border border-zinc-400 bg-transparent'
                   : trackInventory && availableStock <= 5
-                    ? 'bg-amber-500'
-                    : 'bg-emerald-500'
+                    ? 'bg-zinc-500'
+                    : 'bg-zinc-950'
               }`}
             />
             <span
               className={
                 isOutOfStock
-                  ? 'font-medium text-red-600'
+                  ? 'font-medium text-zinc-500'
                   : trackInventory && availableStock <= 5
-                    ? 'font-medium text-amber-700'
+                    ? 'font-medium text-zinc-950'
                     : 'text-zinc-600'
               }
             >

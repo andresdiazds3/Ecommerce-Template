@@ -93,7 +93,7 @@ export function LoginPage() {
         <div className="flex justify-end">
           <Link
             to="/olvide-contrasena"
-            className="text-xs font-medium text-blue-600 hover:text-blue-700"
+            className="text-xs font-medium text-zinc-600 underline-offset-4 transition-colors hover:text-zinc-950 hover:underline"
           >
             ¿Olvidaste tu contraseña?
           </Link>

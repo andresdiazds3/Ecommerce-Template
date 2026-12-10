@@ -63,7 +63,7 @@ export function ProductCard({ product }: ProductCardProps) {
     <article className="group flex flex-col">
       <Link
         to={`/producto/${product.slug}`}
-        className="relative block aspect-[3/4] w-full overflow-hidden rounded-lg bg-[#f4f4f2]"
+        className="relative block aspect-[3/4] w-full overflow-hidden rounded-[4px] bg-[#f4f4f2]"
       >
         {activeImage ? (
           <>
@@ -96,14 +96,14 @@ export function ProductCard({ product }: ProductCardProps) {
         {/* Etiquetas editoriales discretas */}
         <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-col gap-1.5">
           {product.pricing.hasActiveDiscount ? (
-            <span className="inline-flex items-center rounded-sm bg-zinc-950 px-2 py-0.5 text-[11px] font-medium tracking-wide text-white">
+            <span className="inline-flex items-center rounded-[2px] bg-black px-2 py-0.5 font-mono text-[10px] font-medium tracking-[0.08em] text-white uppercase">
               {product.hasPartialDiscount
                 ? `Hasta -${product.pricing.discountPercent}%`
                 : `-${product.pricing.discountPercent}%`}
             </span>
           ) : null}
           {!product.hasStock ? (
-            <span className="inline-flex items-center rounded-sm bg-white/90 px-2 py-0.5 text-[11px] font-medium tracking-wide text-zinc-700 backdrop-blur-sm">
+            <span className="inline-flex items-center rounded-[2px] border border-zinc-300 bg-white/95 px-2 py-0.5 font-mono text-[10px] font-medium tracking-[0.08em] text-zinc-800 uppercase backdrop-blur-sm">
               Agotado
             </span>
           ) : null}
@@ -161,7 +161,7 @@ export function ProductCard({ product }: ProductCardProps) {
                     onClick={() =>
                       setSelectedColor(isSelected ? null : color)
                     }
-                    className={`h-3.5 w-3.5 rounded-full transition-transform hover:scale-110 ${
+                    className={`h-3.5 w-3.5 rounded-[2px] transition-transform hover:scale-110 ${
                       isSelected
                         ? 'ring-1 ring-zinc-950 ring-offset-2'
                         : isLight

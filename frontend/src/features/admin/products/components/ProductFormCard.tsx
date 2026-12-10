@@ -1,5 +1,5 @@
 import { Button, Divider, Selector, TextArea } from '@astryxdesign/core';
-import { PackagePlus, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { AdminCategoryItem } from '@/features/admin/categories/dto/adminCategories.dto';
 import {
@@ -75,18 +75,16 @@ export function ProductFormCard({
   return (
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-black text-white">
-            <PackagePlus className="h-4 w-4" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold text-zinc-950">
-              {editingProduct ? 'Editar producto' : 'Nuevo producto'}
-            </h2>
-            <p className="text-xs text-zinc-500">
-              Precio base en COP; el slug se genera automáticamente
-            </p>
-          </div>
+        <div className="min-w-0">
+          <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-400 uppercase">
+            Catálogo
+          </p>
+          <h2 className="mt-0.5 text-base font-semibold text-zinc-950">
+            {editingProduct ? 'Editar producto' : 'Nuevo producto'}
+          </h2>
+          <p className="text-xs text-zinc-500">
+            Precio base en COP; el slug se genera automáticamente
+          </p>
         </div>
 
         <Button

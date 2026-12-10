@@ -1,12 +1,11 @@
 import {
-  Badge,
   Button,
   Divider,
   SegmentedControl,
   SegmentedControlItem,
   Switch,
 } from '@astryxdesign/core';
-import { Check, Percent, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import {
   hasConfiguredDiscount,
@@ -14,6 +13,7 @@ import {
   type UpdateProductDiscountPayload,
 } from '@/features/admin/products/dto/adminProducts.dto';
 import { FormField } from '@/shared/components/ui/FormField';
+import { StatusTag } from '@/shared/components/ui/StatusTag';
 import { formatCOP } from '@/shared/utils/currency';
 
 type DiscountMode = 'percent' | 'salePrice';
@@ -162,18 +162,16 @@ export function ProductDiscountPanel({
   return (
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black text-white">
-              <Percent className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="truncate text-base font-semibold text-zinc-950">
-                Oferta y descuento
-              </h2>
-              <p className="truncate text-xs text-zinc-500">
-                {product.name} · Precio base {formatCOP(product.basePrice)}
-              </p>
-            </div>
+          <div className="min-w-0">
+            <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-400 uppercase">
+              Descuento
+            </p>
+            <h2 className="mt-0.5 truncate text-base font-semibold text-zinc-950">
+              Oferta y descuento
+            </h2>
+            <p className="truncate text-xs text-zinc-500">
+              {product.name} · Precio base {formatCOP(product.basePrice)}
+            </p>
           </div>
 
           <Button
@@ -245,9 +243,9 @@ export function ProductDiscountPanel({
                   {formatCOP(previewPrice)}
                 </span>
               </div>
-              <Badge
+              <StatusTag
                 label={`Ahorro ${formatCOP(previewSavings)}`}
-                variant="success"
+                tone="solid"
               />
             </div>
           ) : null}
@@ -365,7 +363,7 @@ export function ProductDiscountPanel({
                                 <span className="text-[11px] text-zinc-400 line-through">
                                   {formatCOP(variantBase)}
                                 </span>
-                                <span className="font-semibold text-emerald-700">
+                                <span className="font-semibold text-zinc-950">
                                   {formatCOP(variantDiscounted)}
                                 </span>
                               </div>

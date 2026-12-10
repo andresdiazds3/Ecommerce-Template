@@ -1,5 +1,4 @@
 import {
-  Badge,
   Button,
   Card,
   Divider,
@@ -19,6 +18,7 @@ import {
 import { extractApiErrorMessage } from '@/features/auth/api/auth.api';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
 import { FormField } from '@/shared/components/ui/FormField';
+import { StatusTag } from '@/shared/components/ui/StatusTag';
 import { formatCOP } from '@/shared/utils/currency';
 import { mapZodFieldErrors } from '@/shared/utils/zodErrors';
 
@@ -172,7 +172,7 @@ export function AdminSettingsPage() {
             métodos de pago verán tus clientes al finalizar compra.
           </p>
         </div>
-        <Badge label="Aplicado en servidor" variant="success" />
+        <StatusTag label="Aplicado en servidor" tone="solid" showIndicator />
       </div>
 
       {loadError ? <AlertBanner variant="error" message={loadError} /> : null}
@@ -350,9 +350,10 @@ export function AdminSettingsPage() {
                   únicamente según el estado Activo/Inactivo del catálogo.
                 </p>
               </div>
-              <Badge
+              <StatusTag
                 label={trackInventory ? 'Con inventario' : 'Sin inventario'}
-                variant={trackInventory ? 'info' : 'neutral'}
+                tone={trackInventory ? 'solid' : 'subtle'}
+                showIndicator
               />
             </div>
             <Divider />

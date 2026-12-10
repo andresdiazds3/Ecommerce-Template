@@ -1,17 +1,17 @@
 import {
-  Badge,
   Button,
   Divider,
   FileInput,
   Selector,
 } from '@astryxdesign/core';
-import { ImagePlus, Star, Trash2, Upload, X } from 'lucide-react';
+import { Star, Trash2, Upload, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   getProductDistinctColors,
   type AdminProductImage,
   type AdminProductItem,
 } from '@/features/admin/products/dto/adminProducts.dto';
+import { StatusTag } from '@/shared/components/ui/StatusTag';
 
 const MAX_IMAGES_PER_PRODUCT = 10;
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -116,18 +116,16 @@ export function ProductImagesPanel({
   return (
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black text-white">
-              <ImagePlus className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="truncate text-base font-semibold text-zinc-950">
-                Galería de imágenes (Cloudflare R2)
-              </h2>
-              <p className="truncate text-xs text-zinc-500">
-                {product.name} · {product.images.length}/{MAX_IMAGES_PER_PRODUCT} fotos
-              </p>
-            </div>
+          <div className="min-w-0">
+            <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-400 uppercase">
+              Multimedia · R2
+            </p>
+            <h2 className="mt-0.5 truncate text-base font-semibold text-zinc-950">
+              Galería de imágenes
+            </h2>
+            <p className="truncate text-xs text-zinc-500">
+              {product.name} · {product.images.length}/{MAX_IMAGES_PER_PRODUCT} fotos
+            </p>
           </div>
 
           <Button
@@ -223,10 +221,10 @@ export function ProductImagesPanel({
                     />
                     <div className="absolute left-2 top-2 flex flex-wrap gap-1">
                       {image.isPrimary ? (
-                        <Badge label="Principal" variant="success" />
+                        <StatusTag label="Principal" tone="solid" />
                       ) : null}
                       {image.color ? (
-                        <Badge label={image.color} variant="neutral" />
+                        <StatusTag label={image.color} tone="neutral" />
                       ) : null}
                     </div>
                   </div>

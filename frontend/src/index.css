@@ -9,16 +9,154 @@
 @import "@astryxdesign/core/tailwind-theme.css";
 @import "tailwindcss/utilities.css" layer(utilities);
 
-/* Identidad visual Horizon sobre tokens Astryx Neutral */
+/* Identidad visual Horizon: monocromática estricta (negro puro, blanco y grafito) */
 @theme {
   --color-brand-primary: #000000;
-  --color-brand-accent: #2563eb;
+  --color-brand-accent: #09090b;
   --color-brand-surface: #fafafa;
 }
 
+/* Override de tokens Astryx para eliminar colores vivos/azules y mantener estética blanco & negro */
 [data-astryx-theme] {
-  --color-accent: #09090b;
+  --color-accent: #000000;
   --color-accent-hover: #27272a;
+  --color-text-info: #18181b;
+  --color-text-success: #18181b;
+  --color-text-warning: #3f3f46;
+  --color-text-error: #18181b;
+  --color-on-info-muted: #18181b;
+  --color-on-success-muted: #18181b;
+  --color-on-warning-muted: #27272a;
+  --color-on-error-muted: #18181b;
+  --color-success: #18181b;
+  --color-warning: #52525b;
+  --color-error: #27272a;
+  --color-success-muted: #f4f4f5;
+  --color-warning-muted: #f4f4f5;
+  --color-error-muted: #e4e4e7;
+  --color-background-blue: #f4f4f5;
+  --color-background-green: #f4f4f5;
+  --color-background-yellow: #f4f4f5;
+  --color-background-red: #e4e4e7;
+  --shadow-inset-hover: inset 0px 0px 0px 1.5px rgba(9, 9, 11, 0.35);
+  --shadow-inset-selected: inset 0px 0px 0px 1.5px rgba(9, 9, 11, 0.85);
+  --astryx-theme-neutral-color-status-fill-accent: #09090b;
+  --radius-element: 0.375rem;
+  --radius-container: 0.5rem;
+}
+
+/* ==========================================================================
+   Animaciones tecnológicas del Hero Horizon (monocromático, GPU-acelerado)
+   ========================================================================== */
+@keyframes hz-scan-vertical {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.55;
+  }
+  85% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(420%);
+    opacity: 0;
+  }
+}
+
+@keyframes hz-h-trace {
+  0% {
+    stroke-dashoffset: 1100;
+    opacity: 0.25;
+  }
+  50% {
+    stroke-dashoffset: 0;
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: -1100;
+    opacity: 0.25;
+  }
+}
+
+@keyframes hz-h-breathe {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+    filter: drop-shadow(0 0 22px rgba(255, 255, 255, 0.12));
+  }
+  50% {
+    transform: translateY(-4px) scale(1.012);
+    filter: drop-shadow(0 0 38px rgba(255, 255, 255, 0.24));
+  }
+}
+
+@keyframes hz-grid-drift {
+  0% {
+    background-position: 0 0, 0 0;
+  }
+  100% {
+    background-position: 48px 48px, 48px 48px;
+  }
+}
+
+@keyframes hz-beam-sweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.22;
+  }
+  70% {
+    opacity: 0.22;
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes hz-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.2;
+  }
+}
+
+.hz-hero-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 48px 48px;
+  animation: hz-grid-drift 18s linear infinite;
+}
+
+.hz-hero-scanline {
+  animation: hz-scan-vertical 7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.hz-hero-beam {
+  animation: hz-beam-sweep 8.5s ease-in-out infinite;
+}
+
+.hz-hero-mark-float {
+  animation: hz-h-breathe 6s ease-in-out infinite;
+}
+
+.hz-hero-mark-trace path {
+  stroke-dasharray: 280 820;
+  stroke-dashoffset: 1100;
+  animation: hz-h-trace 5.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.hz-cursor-blink {
+  animation: hz-blink 1.4s steps(2, start) infinite;
 }
 
 /* Animaciones de confirmación post-checkout (HU-18) con soporte prefers-reduced-motion */
@@ -72,6 +210,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .hz-hero-grid,
+  .hz-hero-scanline,
+  .hz-hero-beam,
+  .hz-hero-mark-float,
+  .hz-hero-mark-trace path,
+  .hz-cursor-blink,
   .hz-animate-pop-in,
   .hz-animate-check-draw,
   .hz-animate-ring-expand {

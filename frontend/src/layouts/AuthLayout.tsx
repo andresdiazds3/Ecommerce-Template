@@ -1,6 +1,7 @@
-import { Badge, Card } from '@astryxdesign/core';
+import { Card } from '@astryxdesign/core';
 import { Link, Outlet } from 'react-router-dom';
 import { BrandMark } from '@/shared/components/ui/BrandMark';
+import { HorizonMarkSvg } from '@/shared/components/ui/HorizonMarkSvg';
 
 /**
  * Layout editorial dividido para flujos de autenticación de Horizon.
@@ -9,15 +10,15 @@ import { BrandMark } from '@/shared/components/ui/BrandMark';
 export function AuthLayout() {
   return (
     <div className="grid min-h-screen grid-cols-1 bg-zinc-50 lg:grid-cols-12">
-      {/* Panel editorial izquierdo — Identidad Horizon */}
+      {/* Panel editorial izquierdo — Identidad Horizon monocromática */}
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-black p-12 text-white lg:col-span-5 lg:flex">
         <div
-          className="pointer-events-none absolute inset-0 opacity-20"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at 20% 20%, #2563eb 0%, transparent 45%), linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)',
-            backgroundSize: '100% 100%, 40px 40px, 40px 40px',
-          }}
+          className="hz-hero-grid pointer-events-none absolute inset-0 opacity-60"
+          aria-hidden="true"
+        />
+        <HorizonMarkSvg
+          outlineOnly
+          className="pointer-events-none absolute -right-16 top-1/2 h-[380px] w-[380px] -translate-y-1/2 text-white/[0.07]"
         />
 
         <div className="relative z-10">
@@ -25,7 +26,10 @@ export function AuthLayout() {
         </div>
 
         <div className="relative z-10 space-y-5">
-          <Badge label="Acceso Seguro · RBAC" variant="neutral" />
+          <span className="inline-flex items-center gap-2 border border-white/20 px-2.5 py-1 font-mono text-[10px] tracking-[0.18em] text-zinc-300 uppercase">
+            <span className="h-1.5 w-1.5 bg-white" />
+            Acceso Seguro · RBAC
+          </span>
           <h2 className="text-3xl font-semibold tracking-tight text-white">
             Control total de tus compras y pedidos en un solo lugar.
           </h2>
@@ -34,7 +38,7 @@ export function AuthLayout() {
           </p>
         </div>
 
-        <p className="relative z-10 text-xs text-zinc-500">
+        <p className="relative z-10 font-mono text-[11px] tracking-[0.12em] text-zinc-500 uppercase">
           Horizon Commerce Core · Arquitectura Modular
         </p>
       </aside>

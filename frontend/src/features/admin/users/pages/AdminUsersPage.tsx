@@ -1,5 +1,4 @@
 import {
-  Badge,
   Button,
   Card,
   Dialog,
@@ -8,7 +7,7 @@ import {
   Selector,
   TextInput,
 } from '@astryxdesign/core';
-import { Plus, Search, ShieldCheck, UserPlus, X } from 'lucide-react';
+import { Plus, Search, ShieldCheck, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { adminUsersApi } from '@/features/admin/users/api/adminUsers.api';
 import {
@@ -19,6 +18,7 @@ import { extractApiErrorMessage } from '@/features/auth/api/auth.api';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
 import { FormField } from '@/shared/components/ui/FormField';
+import { StatusTag } from '@/shared/components/ui/StatusTag';
 import { mapZodFieldErrors } from '@/shared/utils/zodErrors';
 
 const STATUS_FILTER_OPTIONS = [
@@ -203,12 +203,12 @@ export function AdminUsersPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Badge
+          <StatusTag
             label={`${activeCount} activo${activeCount === 1 ? '' : 's'}`}
-            variant="success"
-            icon={<ShieldCheck className="h-3.5 w-3.5" />}
+            tone="solid"
+            icon={<ShieldCheck className="h-3 w-3" />}
           />
-          <Badge label={`${admins.length} total`} variant="neutral" />
+          <StatusTag label={`${admins.length} total`} tone="neutral" />
           <Button
             label="Nuevo administrador"
             variant="primary"
@@ -289,7 +289,7 @@ export function AdminUsersPage() {
                     className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-zinc-50/60 sm:flex-row sm:items-center sm:justify-between sm:px-5"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-xs font-semibold text-white">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] border border-zinc-900 bg-zinc-950 font-mono text-[11px] font-semibold tracking-wider text-white">
                         {getInitials(admin.fullName)}
                       </div>
                       <div className="min-w-0 space-y-1">
@@ -298,11 +298,12 @@ export function AdminUsersPage() {
                             {admin.fullName}
                           </p>
                           {isSelf ? (
-                            <Badge label="Tú" variant="neutral" />
+                            <StatusTag label="Tú" tone="emphasis" />
                           ) : null}
-                          <Badge
+                          <StatusTag
                             label={admin.isActive ? 'Activo' : 'Inactivo'}
-                            variant={admin.isActive ? 'success' : 'error'}
+                            tone={admin.isActive ? 'solid' : 'subtle'}
+                            showIndicator
                           />
                         </div>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-zinc-600">
@@ -374,18 +375,16 @@ export function AdminUsersPage() {
       >
         <div className="space-y-5">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-black text-white">
-                <UserPlus className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-base font-semibold text-zinc-950">
-                  Nuevo administrador
-                </h2>
-                <p className="text-xs text-zinc-500">
-                  Acceso inmediato al panel privado
-                </p>
-              </div>
+            <div className="min-w-0">
+              <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-400 uppercase">
+                RBAC
+              </p>
+              <h2 className="mt-0.5 text-base font-semibold text-zinc-950">
+                Nuevo administrador
+              </h2>
+              <p className="text-xs text-zinc-500">
+                Acceso inmediato al panel privado
+              </p>
             </div>
 
             <Button
