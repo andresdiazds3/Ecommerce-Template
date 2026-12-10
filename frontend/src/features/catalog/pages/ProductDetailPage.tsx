@@ -16,6 +16,7 @@ import { ProductGallery } from '@/features/catalog/components/ProductGallery';
 import { VariantSelector } from '@/features/catalog/components/VariantSelector';
 import type {
   PublicProduct,
+  PublicProductImage,
   PublicProductVariant,
 } from '@/features/catalog/dto/catalog.dto';
 import { useCartStore } from '@/features/cart/store/cart.store';
@@ -23,6 +24,10 @@ import { extractApiErrorMessage } from '@/features/auth/api/auth.api';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
 import { StatusTag } from '@/shared/components/ui/StatusTag';
 import { formatCOP } from '@/shared/utils/currency';
+import {
+  findPrimaryImageForVariant,
+  findVariantForImage,
+} from '@/shared/utils/variantAttributes';
 
 /**
  * Página de detalle de producto con galería sincronizada por color y selector de variantes (HU-11 / RF-03).
@@ -46,6 +51,7 @@ export function ProductDetailPage() {
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
     null,
   );
+  const [variantSelectionSeq, setVariantSelectionSeq] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [cartNotice, setCartNotice] = useState<string | null>(null);
 
@@ -126,37 +132,54 @@ export function ProductDetailPage() {
   }
 
   const product = state.product;
-  const selectedVariant: PublicProductVariant | null =
-    product.variants.find((v) => v.id === selectedVariantId) ??
-    product.variants[0] ??
-    null;
+  const selectedVariant: PublicProductVariant | null = selectedVariantId
+    ? (product.variants.find((v) => v.id === selectedVariantId) ?? null)
+    : null;
 
   const activePricing = selectedVariant?.pricing ?? product.pricing;
   const trackInventory = product.trackInventory ?? true;
-  const availableStock = trackInventory ? (selectedVariant?.stock ?? 0) : 99;
-  const isOutOfStock = !selectedVariant || (trackInventory && availableStock <= 0);
-  const safeQuantity = Math.min(Math.max(1, quantity), Math.max(1, availableStock));
+  const availableStock = selectedVariant
+    ? trackInventory
+      ? selectedVariant.stock
+      : 99
+    : 0;
+  const isOutOfStock = Boolean(
+    selectedVariant && trackInventory && availableStock <= 0,
+  );
+  const canAddToCart = Boolean(selectedVariant) && !isOutOfStock;
+  const safeQuantity = Math.min(
+    Math.max(1, quantity),
+    Math.max(1, availableStock),
+  );
 
-  function handleSelectVariant(variant: PublicProductVariant) {
-    setSelectedVariantId(variant.id);
+  function handleSelectVariant(variant: PublicProductVariant | null) {
+    setSelectedVariantId(variant?.id ?? null);
+    setVariantSelectionSeq((seq) => seq + 1);
     setQuantity(1);
     setCartNotice(null);
+  }
+
+  function handleSelectGalleryImage(image: PublicProductImage) {
+    const matched = findVariantForImage(
+      product.variants,
+      image,
+      selectedVariant,
+      trackInventory,
+    );
+    if (matched && matched.id !== selectedVariant?.id) {
+      setSelectedVariantId(matched.id);
+      setQuantity(1);
+      setCartNotice(null);
+    }
   }
 
   function handleAddToCart() {
     if (!selectedVariant || isOutOfStock) return;
 
-    const variantColor = selectedVariant.color?.trim().toLowerCase();
-    const matchedImage = variantColor
-      ? product.images.find(
-          (img) => img.color?.trim().toLowerCase() === variantColor,
-        )
-      : undefined;
-    const primaryImage =
-      matchedImage ??
-      product.images.find((img) => img.isPrimary) ??
-      product.images[0] ??
-      null;
+    const primaryImage = findPrimaryImageForVariant(
+      product.images,
+      selectedVariant,
+    );
 
     addItem(
       {
@@ -179,6 +202,9 @@ export function ProductDetailPage() {
     openDrawer();
   }
 
+  const showCategory =
+    product.enableCategories !== false && product.category != null;
+
   return (
     <div className="space-y-8">
       {/* Breadcrumbs */}
@@ -193,13 +219,17 @@ export function ProductDetailPage() {
         <Link to="/catalogo" className="hover:text-zinc-950">
           Catálogo
         </Link>
-        <span>/</span>
-        <Link
-          to={`/catalogo?category=${encodeURIComponent(product.category.slug)}`}
-          className="hover:text-zinc-950"
-        >
-          {product.category.name}
-        </Link>
+        {showCategory && product.category ? (
+          <>
+            <span>/</span>
+            <Link
+              to={`/catalogo?category=${encodeURIComponent(product.category.slug)}`}
+              className="hover:text-zinc-950"
+            >
+              {product.category.name}
+            </Link>
+          </>
+        ) : null}
         <span>/</span>
         <span className="truncate font-medium text-zinc-950">
           {product.name}
@@ -214,7 +244,9 @@ export function ProductDetailPage() {
             key={product.id}
             productName={product.name}
             images={product.images}
-            selectedColor={selectedVariant?.color ?? null}
+            selectedVariant={selectedVariant}
+            variantSelectionSeq={variantSelectionSeq}
+            onSelectImage={handleSelectGalleryImage}
             discountPercent={
               activePricing.hasActiveDiscount
                 ? activePricing.discountPercent
@@ -226,9 +258,11 @@ export function ProductDetailPage() {
         {/* Caja de compra sticky (5 columnas) */}
         <div className="space-y-6 lg:sticky lg:top-24 lg:col-span-5">
           <div className="space-y-2">
-            <p className="text-[11px] font-semibold tracking-[0.18em] text-zinc-400 uppercase">
-              {product.category.name}
-            </p>
+            {showCategory && product.category ? (
+              <p className="text-[11px] font-semibold tracking-[0.18em] text-zinc-400 uppercase">
+                {product.category.name}
+              </p>
+            ) : null}
             <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
               {product.name}
             </h1>
@@ -257,6 +291,7 @@ export function ProductDetailPage() {
           {/* Selector de variantes */}
           <VariantSelector
             variants={product.variants}
+            variantAxes={product.variantAxes}
             selectedVariantId={selectedVariant?.id ?? null}
             trackInventory={trackInventory}
             onSelectVariant={handleSelectVariant}
@@ -266,7 +301,7 @@ export function ProductDetailPage() {
           <div className="flex items-center gap-2 text-xs">
             <span
               className={`h-2 w-2 rounded-[1px] ${
-                isOutOfStock
+                !selectedVariant || isOutOfStock
                   ? 'border border-zinc-400 bg-transparent'
                   : trackInventory && availableStock <= 5
                     ? 'bg-zinc-500'
@@ -275,20 +310,22 @@ export function ProductDetailPage() {
             />
             <span
               className={
-                isOutOfStock
+                !selectedVariant || isOutOfStock
                   ? 'font-medium text-zinc-500'
                   : trackInventory && availableStock <= 5
                     ? 'font-medium text-zinc-950'
                     : 'text-zinc-600'
               }
             >
-              {isOutOfStock
-                ? 'Agotado temporalmente'
-                : !trackInventory
-                  ? 'Disponible'
-                  : availableStock <= 5
-                    ? `¡Últimas ${availableStock} unidad${availableStock === 1 ? '' : 'es'} disponibles!`
-                    : `Disponible en stock (${availableStock} uds.)`}
+              {!selectedVariant
+                ? 'Selecciona una opción para ver disponibilidad'
+                : isOutOfStock
+                  ? 'Agotado temporalmente'
+                  : !trackInventory
+                    ? 'Disponible'
+                    : availableStock <= 5
+                      ? `¡Últimas ${availableStock} unidad${availableStock === 1 ? '' : 'es'} disponibles!`
+                      : `Disponible en stock (${availableStock} uds.)`}
             </span>
           </div>
 
@@ -298,7 +335,7 @@ export function ProductDetailPage() {
               <button
                 type="button"
                 aria-label="Disminuir cantidad"
-                disabled={isOutOfStock || safeQuantity <= 1}
+                disabled={!canAddToCart || safeQuantity <= 1}
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                 className="flex h-10 w-8 items-center justify-center text-zinc-700 disabled:opacity-30"
               >
@@ -310,7 +347,7 @@ export function ProductDetailPage() {
               <button
                 type="button"
                 aria-label="Aumentar cantidad"
-                disabled={isOutOfStock || safeQuantity >= availableStock}
+                disabled={!canAddToCart || safeQuantity >= availableStock}
                 onClick={() =>
                   setQuantity((q) => Math.min(availableStock, q + 1))
                 }
@@ -322,7 +359,13 @@ export function ProductDetailPage() {
 
             <div className="flex-1">
               <Button
-                label={isOutOfStock ? 'Agotado' : 'Agregar al carrito'}
+                label={
+                  !selectedVariant
+                    ? 'Selecciona una opción'
+                    : isOutOfStock
+                      ? 'Agotado'
+                      : 'Agregar al carrito'
+                }
                 variant="primary"
                 size="lg"
                 width="100%"
@@ -333,7 +376,7 @@ export function ProductDetailPage() {
                     <ShoppingBag className="h-4 w-4" />
                   )
                 }
-                isDisabled={isOutOfStock}
+                isDisabled={!canAddToCart}
                 onClick={handleAddToCart}
               />
             </div>

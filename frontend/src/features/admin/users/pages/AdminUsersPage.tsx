@@ -371,9 +371,10 @@ export function AdminUsersPage() {
         onOpenChange={(open) => setIsCreateOpen(open)}
         purpose="form"
         width={480}
+        maxHeight="88dvh"
         padding={5}
       >
-        <div className="space-y-5">
+        <div className="max-h-[calc(88dvh-2.5rem)] space-y-5 overflow-y-auto pr-1">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-400 uppercase">

@@ -10,11 +10,13 @@ import {
 } from '@astryxdesign/core';
 import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { adminCategoriesApi } from '@/features/admin/categories/api/adminCategories.api';
 import {
   categoryFormSchema,
   type AdminCategoryItem,
 } from '@/features/admin/categories/dto/adminCategories.dto';
+import { useStoreSettingsStore } from '@/features/admin/settings/store/storeSettings.store';
 import { extractApiErrorMessage } from '@/features/auth/api/auth.api';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
 import { StatusTag } from '@/shared/components/ui/StatusTag';
@@ -40,6 +42,10 @@ type ActiveModal =
  * con buscador, filtros, modales emergentes (crear/editar/eliminar) y paginación Astryx.
  */
 export function AdminCategoriesPage() {
+  const navigate = useNavigate();
+  const enableCategories = useStoreSettingsStore(
+    (state) => state.enableCategories,
+  );
   const [categories, setCategories] = useState<AdminCategoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -262,6 +268,25 @@ export function AdminCategoriesPage() {
         </div>
       </div>
 
+      {!enableCategories ? (
+        <div className="flex flex-col items-start justify-between gap-3 rounded-[4px] border border-zinc-900 bg-zinc-50 px-4 py-3.5 sm:flex-row sm:items-center">
+          <div className="space-y-0.5">
+            <p className="text-xs font-semibold text-zinc-950">
+              Las categorías están desactivadas en la tienda
+            </p>
+            <p className="text-xs text-zinc-600">
+              Tus categorías existentes se conservan intactas pero no se muestran al público. Puedes reactivarlas en cualquier momento desde Configuración.
+            </p>
+          </div>
+          <Button
+            label="Ir a Configuración"
+            variant="secondary"
+            size="sm"
+            onClick={() => navigate('/admin/configuracion')}
+          />
+        </div>
+      ) : null}
+
       {feedback ? (
         <AlertBanner variant={feedback.variant} message={feedback.text} />
       ) : null}
@@ -432,10 +457,11 @@ export function AdminCategoriesPage() {
         }}
         purpose="form"
         width={480}
+        maxHeight="88dvh"
         padding={5}
       >
         {activeModal?.type === 'form' ? (
-          <div className="space-y-5">
+          <div className="max-h-[calc(88dvh-2.5rem)] space-y-5 overflow-y-auto pr-1">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-400 uppercase">
@@ -520,10 +546,11 @@ export function AdminCategoriesPage() {
         }}
         purpose="info"
         width={440}
+        maxHeight="88dvh"
         padding={5}
       >
         {activeModal?.type === 'delete' ? (
-          <div className="space-y-4">
+          <div className="max-h-[calc(88dvh-2.5rem)] space-y-4 overflow-y-auto pr-1">
             <div>
               <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-400 uppercase">
                 Confirmación

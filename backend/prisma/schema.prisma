@@ -95,7 +95,7 @@ model Category {
 
 model Product {
   id              String   @id @default(uuid())
-  categoryId      String   @map("category_id")
+  categoryId      String?  @map("category_id")
   name            String
   slug            String   @unique
   description     String?
@@ -103,12 +103,14 @@ model Product {
   discountPercent Int?     @map("discount_percent")
   salePrice       Int?     @map("sale_price")
   isOnSale        Boolean  @default(false) @map("is_on_sale")
+  variantAxes     String[] @default([]) @map("variant_axes")
   isActive        Boolean  @default(true) @map("is_active")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
   // Restrict impide borrar físicamente una categoría con productos asociados (HU-06)
-  category Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  // categoryId es nullable para tiendas que desactivan categorías (`StoreSettings.enableCategories = false`)
+  category Category?        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   images   ProductImage[]
   variants ProductVariant[]
 
@@ -139,6 +141,7 @@ model ProductVariant {
   sku           String   @unique
   color         String?
   size          String?
+  attributes    Json     @default("{}")
   label         String
   priceOverride Int?     @map("price_override")
   applyDiscount Boolean  @default(true) @map("apply_discount")
@@ -236,6 +239,7 @@ model StoreSettings {
   enableBankTransfer       Boolean      @default(true) @map("enable_bank_transfer")
   enableCashOnDelivery     Boolean      @default(false) @map("enable_cash_on_delivery")
   trackInventory           Boolean      @default(true) @map("track_inventory")
+  enableCategories         Boolean      @default(true) @map("enable_categories")
   whatsappMessageTemplate  String?      @map("whatsapp_message_template")
   codEmailMessageTemplate  String?      @map("cod_email_message_template")
   orderNotificationEmail   String?      @map("order_notification_email")

@@ -160,8 +160,8 @@ export function ProductDiscountPanel({
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-start justify-between gap-3">
+    <div className="flex max-h-[calc(88dvh-2.5rem)] flex-col gap-4">
+      <div className="flex shrink-0 items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-400 uppercase">
               Descuento
@@ -186,7 +186,12 @@ export function ProductDiscountPanel({
 
         <Divider />
 
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <form
+          onSubmit={handleSubmit}
+          className="flex min-h-0 flex-1 flex-col gap-4"
+          noValidate
+        >
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
           <div className="space-y-2">
             <p className="text-xs font-medium text-zinc-700">
               Tipo de descuento simple
@@ -317,7 +322,7 @@ export function ProductDiscountPanel({
                     </div>
                   </div>
 
-                  <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                  <div className="space-y-1.5">
                     {product.variants.map((variant) => {
                       const isChecked = selectedVariantIds.includes(variant.id);
                       const variantBase =
@@ -397,8 +402,9 @@ export function ProductDiscountPanel({
             labelSpacing="spread"
             width="100%"
           />
+          </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex shrink-0 flex-col gap-2 border-t border-zinc-200 pt-3 sm:flex-row">
             <Button
               type="submit"
               label="Guardar oferta"

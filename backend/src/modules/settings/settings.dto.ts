@@ -75,6 +75,7 @@ export const updateStoreSettingsSchema = z
     enableBankTransfer: z.boolean(),
     enableCashOnDelivery: z.boolean(),
     trackInventory: z.boolean().default(true),
+    enableCategories: z.boolean().default(true),
     whatsappMessageTemplate: optionalTemplateText('La plantilla de WhatsApp'),
     codEmailMessageTemplate: optionalTemplateText(
       'La plantilla de correo contraentrega',
@@ -106,6 +107,7 @@ export interface PublicStoreSettings {
   enableBankTransfer: boolean;
   enableCashOnDelivery: boolean;
   trackInventory: boolean;
+  enableCategories: boolean;
 }
 
 export interface AdminStoreSettings extends PublicStoreSettings {

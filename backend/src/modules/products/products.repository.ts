@@ -32,6 +32,7 @@ const publicProductSelect = {
   discountPercent: true,
   salePrice: true,
   isOnSale: true,
+  variantAxes: true,
   createdAt: true,
   category: {
     select: {
@@ -52,6 +53,7 @@ const publicProductSelect = {
       sku: true,
       color: true,
       size: true,
+      attributes: true,
       label: true,
       priceOverride: true,
       applyDiscount: true,
@@ -97,46 +99,83 @@ export class ProductsRepository {
     db: DbClient = prisma,
   ) {
     const search = filters.search?.trim();
-    const where = {
-      isActive: true,
-      category: {
-        isActive: true,
-        ...(filters.categorySlug ? { slug: filters.categorySlug } : {}),
-      },
-      ...(filters.onSale
+    const enableCategories = filters.enableCategories ?? true;
+    const categoryWhere = !enableCategories
+      ? {}
+      : filters.categorySlug
         ? {
-            isOnSale: true,
-            variants: {
-              some: {
-                isActive: true,
-                applyDiscount: true,
-              },
+            category: {
+              isActive: true,
+              slug: filters.categorySlug,
             },
           }
-        : {}),
-      ...(search
-        ? {
-            OR: [
-              { name: { contains: search, mode: 'insensitive' as const } },
-              {
-                description: { contains: search, mode: 'insensitive' as const },
-              },
-              { slug: { contains: search, mode: 'insensitive' as const } },
-              {
-                variants: {
-                  some: {
-                    isActive: true,
-                    OR: [
-                      { color: { contains: search, mode: 'insensitive' as const } },
-                      { label: { contains: search, mode: 'insensitive' as const } },
-                      { sku: { contains: search, mode: 'insensitive' as const } },
-                    ],
-                  },
+        : {
+            OR: [{ categoryId: null }, { category: { isActive: true } }],
+          };
+
+    const andConditions = [
+      categoryWhere,
+      ...(filters.onSale
+        ? [
+            {
+              isOnSale: true,
+              variants: {
+                some: {
+                  isActive: true,
+                  applyDiscount: true,
                 },
               },
-            ],
-          }
-        : {}),
+            },
+          ]
+        : []),
+      ...(search
+        ? [
+            {
+              OR: [
+                { name: { contains: search, mode: 'insensitive' as const } },
+                {
+                  description: {
+                    contains: search,
+                    mode: 'insensitive' as const,
+                  },
+                },
+                { slug: { contains: search, mode: 'insensitive' as const } },
+                {
+                  variants: {
+                    some: {
+                      isActive: true,
+                      OR: [
+                        {
+                          color: {
+                            contains: search,
+                            mode: 'insensitive' as const,
+                          },
+                        },
+                        {
+                          label: {
+                            contains: search,
+                            mode: 'insensitive' as const,
+                          },
+                        },
+                        {
+                          sku: {
+                            contains: search,
+                            mode: 'insensitive' as const,
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          ]
+        : []),
+    ];
+
+    const where = {
+      isActive: true,
+      AND: andConditions,
     };
 
     const orderBy =
@@ -161,12 +200,20 @@ export class ProductsRepository {
   }
 
   /** Obtiene un producto activo por su slug para la página de detalle público (HU-10 / HU-11). */
-  async findPublicBySlug(slug: string, db: DbClient = prisma) {
+  async findPublicBySlug(
+    slug: string,
+    enableCategories = true,
+    db: DbClient = prisma,
+  ) {
     return db.product.findFirst({
       where: {
         slug,
         isActive: true,
-        category: { isActive: true },
+        ...(enableCategories
+          ? {
+              OR: [{ categoryId: null }, { category: { isActive: true } }],
+            }
+          : {}),
       },
       select: publicProductSelect,
     });

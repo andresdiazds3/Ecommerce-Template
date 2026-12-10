@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowRight, CreditCard, MessageCircle, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useStoreSettingsStore } from '@/features/admin/settings/store/storeSettings.store';
 import { catalogApi } from '@/features/catalog/api/catalog.api';
 import {
   ProductCard,
@@ -39,6 +40,10 @@ const STORE_PROMISES = [
  * - Al hacer scroll, el contenido comercial sube como overlay blanco sobre el hero negro.
  */
 export function HomePage() {
+  const enableCategories = useStoreSettingsStore(
+    (state) => state.enableCategories,
+  );
+  const loadStoreSettings = useStoreSettingsStore((state) => state.load);
   const [products, setProducts] = useState<PublicProduct[]>([]);
   const [categories, setCategories] = useState<PublicCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -48,6 +53,7 @@ export function HomePage() {
     Promise.all([
       catalogApi.listProducts({ sort: 'newest', limit: 8 }),
       catalogApi.listCategories(),
+      loadStoreSettings(),
     ])
       .then(([catalogRes, categoryList]) => {
         if (!active) return;
@@ -64,7 +70,12 @@ export function HomePage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadStoreSettings]);
+
+  const showCategories =
+    enableCategories &&
+    (products[0]?.enableCategories ?? true) &&
+    categories.length > 0;
 
   return (
     <div className="relative bg-black">
@@ -147,8 +158,8 @@ export function HomePage() {
         className="relative z-20 rounded-t-[20px] bg-white shadow-[0_-24px_70px_rgba(0,0,0,0.65)] sm:rounded-t-[28px]"
       >
         <div className="mx-auto max-w-7xl space-y-16 px-4 py-14 sm:space-y-24 sm:px-6 sm:py-20 lg:px-8">
-          {/* Navegación rápida por categorías reales */}
-          {categories.length > 0 ? (
+          {/* Navegación rápida por categorías reales (oculta cuando enableCategories = false) */}
+          {showCategories ? (
             <section className="space-y-5">
               <div className="flex items-end justify-between gap-4 border-b border-zinc-200 pb-4">
                 <div>
@@ -199,10 +210,10 @@ export function HomePage() {
             <div className="flex items-end justify-between gap-4 border-b border-zinc-200 pb-4">
               <div>
                 <p className="font-mono text-[10px] font-medium tracking-[0.2em] text-zinc-400 uppercase">
-                  Selección
+                  {showCategories ? 'Selección' : 'Catálogo'}
                 </p>
                 <h2 className="mt-1 text-xl font-semibold tracking-tight text-zinc-950 sm:text-2xl">
-                  Recién llegados
+                  {showCategories ? 'Recién llegados' : 'Nuestros productos'}
                 </h2>
               </div>
               <Link

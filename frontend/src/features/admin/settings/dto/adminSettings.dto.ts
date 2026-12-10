@@ -14,6 +14,7 @@ export interface PublicStoreSettings {
   enableBankTransfer: boolean;
   enableCashOnDelivery: boolean;
   trackInventory: boolean;
+  enableCategories: boolean;
 }
 
 export interface AdminStoreSettings extends PublicStoreSettings {
@@ -60,6 +61,7 @@ export const adminSettingsFormSchema = z
     enableBankTransfer: z.boolean(),
     enableCashOnDelivery: z.boolean(),
     trackInventory: z.boolean(),
+    enableCategories: z.boolean(),
     whatsappMessageTemplate: z.string().max(500, 'Máximo 500 caracteres'),
     codEmailMessageTemplate: z.string().max(500, 'Máximo 500 caracteres'),
     orderNotificationEmail: z

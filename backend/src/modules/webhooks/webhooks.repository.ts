@@ -140,6 +140,7 @@ export class WebhooksRepository {
   async hasInactiveCatalogItems(
     variantIds: string[],
     tx: DbClient = prisma,
+    enableCategories = true,
   ): Promise<boolean> {
     if (variantIds.length === 0) return false;
     const uniqueIds = [...new Set(variantIds)];
@@ -149,7 +150,11 @@ export class WebhooksRepository {
         isActive: true,
         product: {
           isActive: true,
-          category: { isActive: true },
+          ...(enableCategories
+            ? {
+                OR: [{ categoryId: null }, { category: { isActive: true } }],
+              }
+            : {}),
         },
       },
     });

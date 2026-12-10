@@ -152,6 +152,7 @@ describe('ProductsService (HU-07)', () => {
       slug: 'buzo-oversize-negro',
       description: 'Algodón perchado 350g',
       basePrice: 145000,
+      variantAxes: [],
     });
     expect(productsRepo.runInTransaction).not.toHaveBeenCalled();
   });
@@ -192,6 +193,7 @@ describe('ProductsService (HU-07)', () => {
           sku: 'BUZ-NEG-M',
           color: 'Negro',
           size: 'M',
+          attributes: {},
           label: 'Negro / M',
           priceOverride: null,
           stock: 8,
@@ -201,6 +203,7 @@ describe('ProductsService (HU-07)', () => {
           sku: 'BUZ-NEG-L',
           color: 'Negro',
           size: 'L',
+          attributes: {},
           label: 'Negro / L',
           priceOverride: null,
           stock: 5,
@@ -345,6 +348,7 @@ describe('ProductsService (HU-07)', () => {
       sku: 'CAM-AZU-XL',
       color: 'Azul',
       size: 'XL',
+      attributes: {},
       label: 'Azul / XL',
       priceOverride: null,
       stock: 7,
@@ -675,6 +679,7 @@ describe('ProductsService (HU-07)', () => {
       sku: 'CAF-500G',
       color: null,
       size: '500 g',
+      attributes: {},
       label: 'Bolsa 500 g',
       priceOverride: 50000,
       stock: 12,
@@ -887,5 +892,153 @@ describe('ProductsService (HU-07)', () => {
     expect(pub.variants[0]?.pricing.hasActiveDiscount).toBe(true);
     expect(pub.variants[1]?.pricing.effectivePrice).toBe(100000);
     expect(pub.variants[1]?.pricing.hasActiveDiscount).toBe(false);
+  });
+
+  it('normaliza variantAxes (sin duplicados, máx. 3) y genera label/color/size desde attributes dinámicos', async () => {
+    categoriesRepo.findById.mockResolvedValue(buildCategory());
+    productsRepo.findBySlug.mockResolvedValue(null);
+    productsRepo.findVariantsBySkus.mockResolvedValue([]);
+    productsRepo.create.mockResolvedValue(
+      buildProduct({ variantAxes: ['Gramaje', 'Molienda'] }),
+    );
+    productsRepo.createManyVariants.mockResolvedValue({ count: 1 });
+    productsRepo.findById.mockResolvedValue(
+      buildProduct({ variantAxes: ['Gramaje', 'Molienda'] }),
+    );
+
+    await service.create({
+      categoryId: 'cat-1',
+      name: 'Café Origen Huila',
+      basePrice: 42000,
+      variantAxes: ['  Gramaje ', 'gramaje', 'Molienda', 'Extra1', 'Extra2'],
+      variants: [
+        {
+          sku: 'caf-500-gr',
+          attributes: { Gramaje: '500 gr', Molienda: 'Grano' },
+          stock: 20,
+        },
+      ],
+    });
+
+    expect(productsRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variantAxes: ['Gramaje', 'Molienda', 'Extra1'],
+      }),
+      'mock-tx',
+    );
+    expect(productsRepo.createManyVariants).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          sku: 'CAF-500-GR',
+          color: null,
+          size: null,
+          attributes: { Gramaje: '500 gr', Molienda: 'Grano' },
+          label: '500 gr / Grano',
+        }),
+      ],
+      'mock-tx',
+    );
+
+    // Sincronización automática de color/size cuando los atributos incluyen Color y Talla
+    productsRepo.findById.mockResolvedValueOnce(
+      buildProduct({ variantAxes: ['Color', 'Talla'] }),
+    );
+    productsRepo.findVariantBySku.mockResolvedValueOnce(null);
+    productsRepo.createVariant.mockResolvedValueOnce(buildVariant());
+
+    await service.addVariant('prod-1', {
+      sku: 'buz-neg-l',
+      attributes: { Color: 'Negro', Talla: 'L' },
+      stock: 8,
+    });
+
+    expect(productsRepo.createVariant).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sku: 'BUZ-NEG-L',
+        color: 'Negro',
+        size: 'L',
+        attributes: { Color: 'Negro', Talla: 'L' },
+        label: 'Negro / L',
+      }),
+    );
+  });
+
+  it('permite operar sin categorías cuando enableCategories=false preservando vínculos previos al editar', async () => {
+    const settingsRepoNoCats = {
+      getOrCreate: vi.fn().mockResolvedValue({
+        trackInventory: true,
+        enableCategories: false,
+      }),
+    };
+    const noCatService = new ProductsService(
+      productsRepo as unknown as ProductsRepository,
+      categoriesRepo as unknown as CategoriesRepository,
+      storageProvider as unknown as IStorageProvider,
+      imageOptimizer,
+      settingsRepoNoCats as never,
+    );
+
+    // 1. Crear producto sin categoryId cuando enableCategories=false
+    productsRepo.findBySlug.mockResolvedValueOnce(null);
+    productsRepo.create.mockResolvedValueOnce(
+      buildProduct({ categoryId: null, category: null }),
+    );
+    await noCatService.create({
+      name: 'Café Especial Puente',
+      basePrice: 48000,
+      variantAxes: ['Gramaje'],
+    });
+    expect(categoriesRepo.findById).not.toHaveBeenCalled();
+    expect(productsRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        categoryId: null,
+        name: 'Café Especial Puente',
+      }),
+    );
+
+    // 2. Al editar un producto existente que sí tenía categoría sin enviar categoryId, la preserva
+    productsRepo.findById.mockResolvedValueOnce(
+      buildProduct({ id: 'prod-1', categoryId: 'cat-1' }),
+    );
+    categoriesRepo.findById.mockResolvedValueOnce(buildCategory());
+    productsRepo.findBySlug.mockResolvedValueOnce({ id: 'prod-1', slug: 'cafe-especial' });
+    productsRepo.update.mockResolvedValueOnce(
+      buildProduct({ id: 'prod-1', categoryId: 'cat-1', basePrice: 52000 }),
+    );
+    await noCatService.update('prod-1', {
+      name: 'Café Especial',
+      basePrice: 52000,
+    });
+    expect(productsRepo.update).toHaveBeenCalledWith(
+      'prod-1',
+      expect.objectContaining({ categoryId: 'cat-1' }),
+    );
+
+    // 3. Con enableCategories=false, listPublic ignora filtro ?category y propaga enableCategories=false
+    productsRepo.findPublicCatalog.mockResolvedValueOnce({
+      items: [buildProduct({ categoryId: null, category: null })],
+      total: 1,
+    });
+    const publicRes = await noCatService.listPublic({
+      category: 'camisetas',
+      sort: 'newest',
+      page: 1,
+      limit: 12,
+    });
+    expect(productsRepo.findPublicCatalog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        categorySlug: undefined,
+        enableCategories: false,
+      }),
+    );
+    expect(publicRes.products[0]?.enableCategories).toBe(false);
+
+    // 4. Con enableCategories=true (por defecto), rechaza crear producto sin categoryId
+    await expect(
+      service.create({
+        name: 'Producto sin categoría',
+        basePrice: 30000,
+      }),
+    ).rejects.toMatchObject({ statusCode: 400, code: 'BAD_REQUEST' });
   });
 });

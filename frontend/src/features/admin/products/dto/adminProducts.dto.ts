@@ -6,6 +6,7 @@ export interface AdminProductVariant {
   sku: string;
   color: string | null;
   size: string | null;
+  attributes?: Record<string, string>;
   label: string;
   priceOverride: number | null;
   applyDiscount: boolean;
@@ -44,7 +45,7 @@ export interface UpdateProductDiscountPayload {
 
 export interface AdminProductItem {
   id: string;
-  categoryId: string;
+  categoryId: string | null;
   name: string;
   slug: string;
   description: string | null;
@@ -52,6 +53,7 @@ export interface AdminProductItem {
   discountPercent: number | null;
   salePrice: number | null;
   isOnSale: boolean;
+  variantAxes?: string[];
   pricing: ProductPricing;
   isActive: boolean;
   cancelledPendingCheckouts?: number;
@@ -62,7 +64,7 @@ export interface AdminProductItem {
     name: string;
     slug: string;
     isActive: boolean;
-  };
+  } | null;
   variants: AdminProductVariant[];
   images: AdminProductImage[];
   _count: {
@@ -78,7 +80,11 @@ export interface AdminProductFilters {
 }
 
 export const productFormSchema = z.object({
-  categoryId: z.string().uuid('Debes seleccionar una categoría válida'),
+  categoryId: z
+    .string()
+    .uuid('Debes seleccionar una categoría válida')
+    .nullable()
+    .optional(),
   name: z
     .string()
     .trim()
@@ -95,6 +101,16 @@ export const productFormSchema = z.object({
     .int('El precio debe ser un número entero en COP')
     .min(100, 'El precio mínimo es $100 COP')
     .max(1_000_000_000, 'El precio supera el límite permitido'),
+  variantAxes: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1, 'El nombre del atributo no puede estar vacío')
+        .max(40, 'El nombre del atributo no puede superar los 40 caracteres'),
+    )
+    .max(3, 'Puedes definir máximo 3 atributos por producto')
+    .optional(),
 });
 
 export const variantFormSchema = z
@@ -121,6 +137,15 @@ export const variantFormSchema = z
       .max(50, 'La talla no puede superar los 50 caracteres')
       .optional()
       .or(z.literal('')),
+    attributes: z
+      .record(
+        z.string().trim().min(1).max(40),
+        z
+          .string()
+          .trim()
+          .max(60, 'El valor del atributo no puede superar los 60 caracteres'),
+      )
+      .optional(),
     label: z
       .string()
       .trim()
@@ -141,9 +166,19 @@ export const variantFormSchema = z
       .max(1_000_000, 'El stock supera el límite permitido'),
   })
   .refine(
-    (data) => Boolean(data.label?.trim() || data.color?.trim() || data.size?.trim()),
+    (data) => {
+      const hasAttributeValue = Object.values(data.attributes ?? {}).some(
+        (val) => val.trim().length > 0,
+      );
+      return Boolean(
+        data.label?.trim() ||
+          data.color?.trim() ||
+          data.size?.trim() ||
+          hasAttributeValue,
+      );
+    },
     {
-      message: 'Indica una etiqueta o al menos color o talla',
+      message: 'Indica una etiqueta o al menos un atributo (color, talla, gramaje, etc.)',
       path: ['label'],
     },
   );
@@ -180,22 +215,4 @@ export function hasConfiguredDiscount(
     product.salePrice > 0 &&
     product.salePrice < product.basePrice;
   return validPercent || validSalePrice;
-}
-
-/** Extrae los colores/opciones únicos configurados en las variantes de un producto. */
-export function getProductDistinctColors(
-  product: Pick<AdminProductItem, 'variants'>,
-): string[] {
-  const seen = new Set<string>();
-  const colors: string[] = [];
-  for (const variant of product.variants) {
-    const trimmed = variant.color?.trim();
-    if (!trimmed) continue;
-    const key = trimmed.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      colors.push(trimmed);
-    }
-  }
-  return colors;
 }

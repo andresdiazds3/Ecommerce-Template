@@ -15,6 +15,7 @@ import {
   adminSettingsFormSchema,
   type ShippingMode,
 } from '@/features/admin/settings/dto/adminSettings.dto';
+import { useStoreSettingsStore } from '@/features/admin/settings/store/storeSettings.store';
 import { extractApiErrorMessage } from '@/features/auth/api/auth.api';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
 import { FormField } from '@/shared/components/ui/FormField';
@@ -46,8 +47,12 @@ export function AdminSettingsPage() {
     useState('200000');
   const [enableMercadoPago, setEnableMercadoPago] = useState(true);
   const [enableBankTransfer, setEnableBankTransfer] = useState(true);
+  const syncStoreFlags = useStoreSettingsStore(
+    (state) => state.syncFromSettings,
+  );
   const [enableCashOnDelivery, setEnableCashOnDelivery] = useState(false);
   const [trackInventory, setTrackInventory] = useState(true);
+  const [enableCategories, setEnableCategories] = useState(true);
   const [whatsappMessageTemplate, setWhatsappMessageTemplate] = useState('');
   const [codEmailMessageTemplate, setCodEmailMessageTemplate] = useState('');
   const [orderNotificationEmail, setOrderNotificationEmail] = useState('');
@@ -69,6 +74,11 @@ export function AdminSettingsPage() {
         setEnableBankTransfer(settings.enableBankTransfer);
         setEnableCashOnDelivery(settings.enableCashOnDelivery);
         setTrackInventory(settings.trackInventory);
+        setEnableCategories(settings.enableCategories ?? true);
+        syncStoreFlags({
+          trackInventory: settings.trackInventory,
+          enableCategories: settings.enableCategories ?? true,
+        });
         setWhatsappMessageTemplate(settings.whatsappMessageTemplate ?? '');
         setCodEmailMessageTemplate(settings.codEmailMessageTemplate ?? '');
         setOrderNotificationEmail(settings.orderNotificationEmail ?? '');
@@ -85,7 +95,7 @@ export function AdminSettingsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [syncStoreFlags]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -105,6 +115,7 @@ export function AdminSettingsPage() {
       enableBankTransfer,
       enableCashOnDelivery,
       trackInventory,
+      enableCategories,
       whatsappMessageTemplate,
       codEmailMessageTemplate,
       orderNotificationEmail,
@@ -133,6 +144,11 @@ export function AdminSettingsPage() {
       setEnableBankTransfer(updated.enableBankTransfer);
       setEnableCashOnDelivery(updated.enableCashOnDelivery);
       setTrackInventory(updated.trackInventory);
+      setEnableCategories(updated.enableCategories ?? true);
+      syncStoreFlags({
+        trackInventory: updated.trackInventory,
+        enableCategories: updated.enableCategories ?? true,
+      });
       setWhatsappMessageTemplate(updated.whatsappMessageTemplate ?? '');
       setCodEmailMessageTemplate(updated.codEmailMessageTemplate ?? '');
       setOrderNotificationEmail(updated.orderNotificationEmail ?? '');
@@ -337,25 +353,49 @@ export function AdminSettingsPage() {
           </div>
         </Card>
 
-        {/* 3. Control de inventario (FIX-04) */}
+        {/* 3. Catálogo, categorías e inventario */}
         <Card elevation="low" padding={5} width="100%">
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-zinc-950">
-                  3. Control de inventario
+                  3. Catálogo, categorías e inventario
                 </h2>
                 <p className="text-xs text-zinc-500">
-                  Decide si tu tienda controla existencias por variante o vende
-                  únicamente según el estado Activo/Inactivo del catálogo.
+                  Define si la tienda organiza el catálogo por categorías y si
+                  controla existencias por variante.
                 </p>
               </div>
-              <StatusTag
-                label={trackInventory ? 'Con inventario' : 'Sin inventario'}
-                tone={trackInventory ? 'solid' : 'subtle'}
-                showIndicator
-              />
+              <div className="flex flex-wrap items-center gap-1.5">
+                <StatusTag
+                  label={enableCategories ? 'Con categorías' : 'Sin categorías'}
+                  tone={enableCategories ? 'solid' : 'subtle'}
+                  showIndicator
+                />
+                <StatusTag
+                  label={trackInventory ? 'Con inventario' : 'Sin inventario'}
+                  tone={trackInventory ? 'solid' : 'subtle'}
+                  showIndicator
+                />
+              </div>
             </div>
+            <Divider />
+
+            <Switch
+              label="Organizar catálogo por categorías"
+              description={
+                enableCategories
+                  ? 'Activado: muestra secciones y filtros por categoría en la portada, el catálogo y la ficha de producto.'
+                  : 'Desactivado: vende productos directamente sin exigir ni mostrar categorías (ideal para tiendas de un solo rubro o producto estrella). Tus categorías existentes se conservan intactas si decides reactivarlas.'
+              }
+              value={enableCategories}
+              onChange={setEnableCategories}
+              labelPosition="start"
+              labelSpacing="spread"
+              width="100%"
+              isDisabled={isSaving}
+            />
+
             <Divider />
 
             <Switch

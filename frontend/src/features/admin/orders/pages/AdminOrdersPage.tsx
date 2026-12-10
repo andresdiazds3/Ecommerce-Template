@@ -714,7 +714,7 @@ export function AdminOrdersPage() {
         padding={5}
       >
         {selectedOrder ? (
-          <div className="space-y-5">
+          <div className="max-h-[calc(88dvh-2.5rem)] space-y-5 overflow-y-auto pr-1">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">

@@ -23,6 +23,7 @@ export class SettingsService {
       enableBankTransfer: settings.enableBankTransfer,
       enableCashOnDelivery: settings.enableCashOnDelivery,
       trackInventory: settings.trackInventory,
+      enableCategories: settings.enableCategories,
     };
   }
 

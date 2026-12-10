@@ -45,6 +45,7 @@ export class SettingsRepository {
           enableBankTransfer: true,
           enableCashOnDelivery: false,
           trackInventory: true,
+          enableCategories: true,
         },
       }));
 

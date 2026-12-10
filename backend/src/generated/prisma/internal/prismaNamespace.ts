@@ -1257,6 +1257,7 @@ export const ProductScalarFieldEnum = {
   discountPercent: 'discountPercent',
   salePrice: 'salePrice',
   isOnSale: 'isOnSale',
+  variantAxes: 'variantAxes',
   isActive: 'isActive',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -1285,6 +1286,7 @@ export const ProductVariantScalarFieldEnum = {
   sku: 'sku',
   color: 'color',
   size: 'size',
+  attributes: 'attributes',
   label: 'label',
   priceOverride: 'priceOverride',
   applyDiscount: 'applyDiscount',
@@ -1368,6 +1370,7 @@ export const StoreSettingsScalarFieldEnum = {
   enableBankTransfer: 'enableBankTransfer',
   enableCashOnDelivery: 'enableCashOnDelivery',
   trackInventory: 'trackInventory',
+  enableCategories: 'enableCategories',
   whatsappMessageTemplate: 'whatsappMessageTemplate',
   codEmailMessageTemplate: 'codEmailMessageTemplate',
   orderNotificationEmail: 'orderNotificationEmail',
@@ -1501,6 +1504,20 @@ export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel,
 
 
 /**
+ * Reference to a field of type 'Json'
+ */
+export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
+    
+
+
+/**
+ * Reference to a field of type 'QueryMode'
+ */
+export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'QueryMode'>
+    
+
+
+/**
  * Reference to a field of type 'PaymentMethod'
  */
 export type EnumPaymentMethodFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaymentMethod'>
@@ -1525,20 +1542,6 @@ export type EnumOrderStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$Pris
  * Reference to a field of type 'OrderStatus[]'
  */
 export type ListEnumOrderStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'OrderStatus[]'>
-    
-
-
-/**
- * Reference to a field of type 'Json'
- */
-export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
-    
-
-
-/**
- * Reference to a field of type 'QueryMode'
- */
-export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'QueryMode'>
     
 
 

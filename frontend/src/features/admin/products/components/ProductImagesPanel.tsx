@@ -6,12 +6,12 @@ import {
 } from '@astryxdesign/core';
 import { Star, Trash2, Upload, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import {
-  getProductDistinctColors,
-  type AdminProductImage,
-  type AdminProductItem,
+import type {
+  AdminProductImage,
+  AdminProductItem,
 } from '@/features/admin/products/dto/adminProducts.dto';
 import { StatusTag } from '@/shared/components/ui/StatusTag';
+import { getImageAssociationOptions } from '@/shared/utils/variantAttributes';
 
 const MAX_IMAGES_PER_PRODUCT = 10;
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -62,17 +62,24 @@ export function ProductImagesPanel({
   const [fileError, setFileError] = useState<string | undefined>(undefined);
 
   const reachedLimit = product.images.length >= MAX_IMAGES_PER_PRODUCT;
-  const distinctColors = useMemo(
-    () => getProductDistinctColors(product),
-    [product],
+  const associationOptions = useMemo(
+    () => getImageAssociationOptions(product.variantAxes, product.variants),
+    [product.variantAxes, product.variants],
+  );
+  const canonicalOptionByLower = useMemo(
+    () =>
+      new Map(
+        associationOptions.map((opt) => [opt.value.toLowerCase(), opt.value]),
+      ),
+    [associationOptions],
   );
 
   const colorOptions = useMemo(
     () => [
-      { value: NO_COLOR, label: 'Foto general (todos los colores)' },
-      ...distinctColors.map((color) => ({ value: color, label: color })),
+      { value: NO_COLOR, label: 'Foto general (todas las variantes)' },
+      ...associationOptions,
     ],
-    [distinctColors],
+    [associationOptions],
   );
 
   function handleFileChange(next: File | File[] | null) {
@@ -114,7 +121,7 @@ export function ProductImagesPanel({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="max-h-[calc(88dvh-2.5rem)] space-y-5 overflow-y-auto pr-1">
       <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-400 uppercase">
@@ -163,18 +170,18 @@ export function ProductImagesPanel({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="w-full sm:max-w-xs">
               <Selector
-                label="Asociar a un color / opción"
+                label="Asociar a una opción o variante"
                 description={
-                  distinctColors.length === 0
-                    ? 'Agrega variantes con color para asociar fotos por color'
-                    : 'Al elegir ese color en la tienda, se mostrará esta foto'
+                  associationOptions.length === 0
+                    ? 'Agrega variantes primero para asociar una o varias fotos a cada opción (ej. gramaje, color o variante)'
+                    : 'Puedes subir varias fotos para la misma opción o variante; la galería las agrupará automáticamente'
                 }
                 size="md"
                 width="100%"
                 options={colorOptions}
                 value={selectedColor}
                 onChange={(val) => setSelectedColor(val)}
-                isDisabled={distinctColors.length === 0 || reachedLimit}
+                isDisabled={associationOptions.length === 0 || reachedLimit}
               />
             </div>
 
@@ -202,10 +209,23 @@ export function ProductImagesPanel({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {product.images.map((image) => {
               const isBusy = busyImageId === image.id;
-              const currentColorValue =
-                image.color && distinctColors.includes(image.color)
-                  ? image.color
-                  : NO_COLOR;
+              const trimmedImageOption = image.color?.trim() ?? null;
+              const matchedCanonical = trimmedImageOption
+                ? canonicalOptionByLower.get(trimmedImageOption.toLowerCase())
+                : undefined;
+              const currentColorValue = trimmedImageOption
+                ? (matchedCanonical ?? trimmedImageOption)
+                : NO_COLOR;
+              const rowOptions =
+                trimmedImageOption && !matchedCanonical
+                  ? [
+                      ...colorOptions,
+                      {
+                        value: trimmedImageOption,
+                        label: `Actual: ${trimmedImageOption}`,
+                      },
+                    ]
+                  : colorOptions;
 
               return (
                 <div
@@ -230,13 +250,13 @@ export function ProductImagesPanel({
                   </div>
 
                   <div className="space-y-2 border-t border-zinc-200 p-2.5">
-                    {distinctColors.length > 0 ? (
+                    {associationOptions.length > 0 ? (
                       <Selector
-                        label="Color asociado"
+                        label="Opción o variante asociada"
                         isLabelHidden
                         size="sm"
                         width="100%"
-                        options={colorOptions}
+                        options={rowOptions}
                         value={currentColorValue}
                         isDisabled={isBusy}
                         onChange={(val) =>

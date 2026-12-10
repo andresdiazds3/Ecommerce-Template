@@ -11,6 +11,10 @@ import {
 import { FormField } from '@/shared/components/ui/FormField';
 import { StatusTag, type StatusTagTone } from '@/shared/components/ui/StatusTag';
 import { formatCOP } from '@/shared/utils/currency';
+import {
+  getVariantAttributeMap,
+  getVariantAxisValue,
+} from '@/shared/utils/variantAttributes';
 import { mapZodFieldErrors } from '@/shared/utils/zodErrors';
 
 interface ProductVariantsPanelProps {
@@ -53,10 +57,16 @@ export function ProductVariantsPanel({
   onDeleteVariant,
   onClose,
 }: ProductVariantsPanelProps) {
+  const configuredAxes = product.variantAxes ?? [];
+  const hasCustomAxes = configuredAxes.length > 0;
+
   const [editingVariantId, setEditingVariantId] = useState<string | null>(null);
   const [sku, setSku] = useState('');
   const [color, setColor] = useState('');
   const [size, setSize] = useState('');
+  const [attributeValues, setAttributeValues] = useState<Record<string, string>>(
+    {},
+  );
   const [label, setLabel] = useState('');
   const [priceOverrideInput, setPriceOverrideInput] = useState('');
   const [stockInput, setStockInput] = useState('0');
@@ -68,6 +78,7 @@ export function ProductVariantsPanel({
     setSku('');
     setColor('');
     setSize('');
+    setAttributeValues({});
     setLabel('');
     setPriceOverrideInput('');
     setStockInput('0');
@@ -79,6 +90,15 @@ export function ProductVariantsPanel({
     setSku(variant.sku);
     setColor(variant.color ?? '');
     setSize(variant.size ?? '');
+    if (hasCustomAxes) {
+      const nextAttrs: Record<string, string> = {};
+      for (const axis of configuredAxes) {
+        nextAttrs[axis] = getVariantAxisValue(variant, axis) ?? '';
+      }
+      setAttributeValues(nextAttrs);
+    } else {
+      setAttributeValues({});
+    }
     setLabel(variant.label);
     setPriceOverrideInput(
       variant.priceOverride != null ? String(variant.priceOverride) : '',
@@ -104,10 +124,19 @@ export function ProductVariantsPanel({
       ? Number.parseInt(cleanedPrice, 10)
       : null;
 
+    const cleanedAttributes: Record<string, string> = {};
+    if (hasCustomAxes) {
+      for (const axis of configuredAxes) {
+        const val = (attributeValues[axis] ?? '').trim();
+        if (val) cleanedAttributes[axis] = val;
+      }
+    }
+
     const parsed = variantFormSchema.safeParse({
       sku,
-      color,
-      size,
+      color: hasCustomAxes ? '' : color,
+      size: hasCustomAxes ? '' : size,
+      attributes: hasCustomAxes ? cleanedAttributes : undefined,
       label,
       priceOverride: numericPriceOverride,
       stock: numericStock,
@@ -209,35 +238,61 @@ export function ProductVariantsPanel({
             />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <FormField
-              label="Color"
-              name="color"
-              isOptional
-              value={color}
-              onChange={setColor}
-              error={fieldErrors.color}
-              placeholder="Ej. Negro"
-            />
-            <FormField
-              label="Talla"
-              name="size"
-              isOptional
-              value={size}
-              onChange={setSize}
-              error={fieldErrors.size}
-              placeholder="Ej. M"
-            />
-            <FormField
-              label="Etiqueta visible"
-              name="label"
-              isOptional
-              value={label}
-              onChange={setLabel}
-              error={fieldErrors.label}
-              placeholder="Auto: Color / Talla"
-            />
-          </div>
+          {hasCustomAxes ? (
+            <div className="grid gap-3 sm:grid-cols-3">
+              {configuredAxes.map((axis) => (
+                <FormField
+                  key={axis}
+                  label={axis}
+                  name={`attr-${axis}`}
+                  value={attributeValues[axis] ?? ''}
+                  onChange={(val) =>
+                    setAttributeValues((prev) => ({ ...prev, [axis]: val }))
+                  }
+                  placeholder={`Valor para ${axis}`}
+                />
+              ))}
+              <FormField
+                label="Etiqueta visible"
+                name="label"
+                isOptional
+                value={label}
+                onChange={setLabel}
+                error={fieldErrors.label}
+                placeholder={`Auto: ${configuredAxes.join(' / ')}`}
+              />
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <FormField
+                label="Color"
+                name="color"
+                isOptional
+                value={color}
+                onChange={setColor}
+                error={fieldErrors.color}
+                placeholder="Ej. Negro"
+              />
+              <FormField
+                label="Talla"
+                name="size"
+                isOptional
+                value={size}
+                onChange={setSize}
+                error={fieldErrors.size}
+                placeholder="Ej. M"
+              />
+              <FormField
+                label="Etiqueta visible"
+                name="label"
+                isOptional
+                value={label}
+                onChange={setLabel}
+                error={fieldErrors.label}
+                placeholder="Auto: Color / Talla"
+              />
+            </div>
+          )}
 
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button
@@ -315,8 +370,9 @@ export function ProductVariantsPanel({
                     </div>
                     <p className="font-mono text-xs text-zinc-500">
                       SKU: {variant.sku}
-                      {variant.color ? ` · Color: ${variant.color}` : ''}
-                      {variant.size ? ` · Talla: ${variant.size}` : ''}
+                      {Object.entries(getVariantAttributeMap(variant)).map(
+                        ([attrKey, attrVal]) => ` · ${attrKey}: ${attrVal}`,
+                      )}
                       {variant.priceOverride == null
                         ? ` · Hereda ${formatCOP(product.basePrice)}`
                         : ''}

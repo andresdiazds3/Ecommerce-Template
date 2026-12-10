@@ -78,6 +78,7 @@ export type ProductCountAggregateOutputType = {
   discountPercent: number
   salePrice: number
   isOnSale: number
+  variantAxes: number
   isActive: number
   createdAt: number
   updatedAt: number
@@ -137,6 +138,7 @@ export type ProductCountAggregateInputType = {
   discountPercent?: true
   salePrice?: true
   isOnSale?: true
+  variantAxes?: true
   isActive?: true
   createdAt?: true
   updatedAt?: true
@@ -231,7 +233,7 @@ export type ProductGroupByArgs<ExtArgs extends runtime.Types.Extensions.Internal
 
 export type ProductGroupByOutputType = {
   id: string
-  categoryId: string
+  categoryId: string | null
   name: string
   slug: string
   description: string | null
@@ -239,6 +241,7 @@ export type ProductGroupByOutputType = {
   discountPercent: number | null
   salePrice: number | null
   isOnSale: boolean
+  variantAxes: string[]
   isActive: boolean
   createdAt: Date
   updatedAt: Date
@@ -269,7 +272,7 @@ export type ProductWhereInput = {
   OR?: Prisma.ProductWhereInput[]
   NOT?: Prisma.ProductWhereInput | Prisma.ProductWhereInput[]
   id?: Prisma.StringFilter<"Product"> | string
-  categoryId?: Prisma.StringFilter<"Product"> | string
+  categoryId?: Prisma.StringNullableFilter<"Product"> | string | null
   name?: Prisma.StringFilter<"Product"> | string
   slug?: Prisma.StringFilter<"Product"> | string
   description?: Prisma.StringNullableFilter<"Product"> | string | null
@@ -277,17 +280,18 @@ export type ProductWhereInput = {
   discountPercent?: Prisma.IntNullableFilter<"Product"> | number | null
   salePrice?: Prisma.IntNullableFilter<"Product"> | number | null
   isOnSale?: Prisma.BoolFilter<"Product"> | boolean
+  variantAxes?: Prisma.StringNullableListFilter<"Product">
   isActive?: Prisma.BoolFilter<"Product"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Product"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Product"> | Date | string
-  category?: Prisma.XOR<Prisma.CategoryScalarRelationFilter, Prisma.CategoryWhereInput>
+  category?: Prisma.XOR<Prisma.CategoryNullableScalarRelationFilter, Prisma.CategoryWhereInput> | null
   images?: Prisma.ProductImageListRelationFilter
   variants?: Prisma.ProductVariantListRelationFilter
 }
 
 export type ProductOrderByWithRelationInput = {
   id?: Prisma.SortOrder
-  categoryId?: Prisma.SortOrder
+  categoryId?: Prisma.SortOrderInput | Prisma.SortOrder
   name?: Prisma.SortOrder
   slug?: Prisma.SortOrder
   description?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -295,6 +299,7 @@ export type ProductOrderByWithRelationInput = {
   discountPercent?: Prisma.SortOrderInput | Prisma.SortOrder
   salePrice?: Prisma.SortOrderInput | Prisma.SortOrder
   isOnSale?: Prisma.SortOrder
+  variantAxes?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -309,24 +314,25 @@ export type ProductWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.ProductWhereInput | Prisma.ProductWhereInput[]
   OR?: Prisma.ProductWhereInput[]
   NOT?: Prisma.ProductWhereInput | Prisma.ProductWhereInput[]
-  categoryId?: Prisma.StringFilter<"Product"> | string
+  categoryId?: Prisma.StringNullableFilter<"Product"> | string | null
   name?: Prisma.StringFilter<"Product"> | string
   description?: Prisma.StringNullableFilter<"Product"> | string | null
   basePrice?: Prisma.IntFilter<"Product"> | number
   discountPercent?: Prisma.IntNullableFilter<"Product"> | number | null
   salePrice?: Prisma.IntNullableFilter<"Product"> | number | null
   isOnSale?: Prisma.BoolFilter<"Product"> | boolean
+  variantAxes?: Prisma.StringNullableListFilter<"Product">
   isActive?: Prisma.BoolFilter<"Product"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Product"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Product"> | Date | string
-  category?: Prisma.XOR<Prisma.CategoryScalarRelationFilter, Prisma.CategoryWhereInput>
+  category?: Prisma.XOR<Prisma.CategoryNullableScalarRelationFilter, Prisma.CategoryWhereInput> | null
   images?: Prisma.ProductImageListRelationFilter
   variants?: Prisma.ProductVariantListRelationFilter
 }, "id" | "slug">
 
 export type ProductOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
-  categoryId?: Prisma.SortOrder
+  categoryId?: Prisma.SortOrderInput | Prisma.SortOrder
   name?: Prisma.SortOrder
   slug?: Prisma.SortOrder
   description?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -334,6 +340,7 @@ export type ProductOrderByWithAggregationInput = {
   discountPercent?: Prisma.SortOrderInput | Prisma.SortOrder
   salePrice?: Prisma.SortOrderInput | Prisma.SortOrder
   isOnSale?: Prisma.SortOrder
+  variantAxes?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -349,7 +356,7 @@ export type ProductScalarWhereWithAggregatesInput = {
   OR?: Prisma.ProductScalarWhereWithAggregatesInput[]
   NOT?: Prisma.ProductScalarWhereWithAggregatesInput | Prisma.ProductScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"Product"> | string
-  categoryId?: Prisma.StringWithAggregatesFilter<"Product"> | string
+  categoryId?: Prisma.StringNullableWithAggregatesFilter<"Product"> | string | null
   name?: Prisma.StringWithAggregatesFilter<"Product"> | string
   slug?: Prisma.StringWithAggregatesFilter<"Product"> | string
   description?: Prisma.StringNullableWithAggregatesFilter<"Product"> | string | null
@@ -357,6 +364,7 @@ export type ProductScalarWhereWithAggregatesInput = {
   discountPercent?: Prisma.IntNullableWithAggregatesFilter<"Product"> | number | null
   salePrice?: Prisma.IntNullableWithAggregatesFilter<"Product"> | number | null
   isOnSale?: Prisma.BoolWithAggregatesFilter<"Product"> | boolean
+  variantAxes?: Prisma.StringNullableListFilter<"Product">
   isActive?: Prisma.BoolWithAggregatesFilter<"Product"> | boolean
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Product"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Product"> | Date | string
@@ -371,17 +379,18 @@ export type ProductCreateInput = {
   discountPercent?: number | null
   salePrice?: number | null
   isOnSale?: boolean
+  variantAxes?: Prisma.ProductCreatevariantAxesInput | string[]
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
-  category: Prisma.CategoryCreateNestedOneWithoutProductsInput
+  category?: Prisma.CategoryCreateNestedOneWithoutProductsInput
   images?: Prisma.ProductImageCreateNestedManyWithoutProductInput
   variants?: Prisma.ProductVariantCreateNestedManyWithoutProductInput
 }
 
 export type ProductUncheckedCreateInput = {
   id?: string
-  categoryId: string
+  categoryId?: string | null
   name: string
   slug: string
   description?: string | null
@@ -389,6 +398,7 @@ export type ProductUncheckedCreateInput = {
   discountPercent?: number | null
   salePrice?: number | null
   isOnSale?: boolean
+  variantAxes?: Prisma.ProductCreatevariantAxesInput | string[]
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -405,17 +415,18 @@ export type ProductUpdateInput = {
   discountPercent?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   salePrice?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   isOnSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  variantAxes?: Prisma.ProductUpdatevariantAxesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  category?: Prisma.CategoryUpdateOneRequiredWithoutProductsNestedInput
+  category?: Prisma.CategoryUpdateOneWithoutProductsNestedInput
   images?: Prisma.ProductImageUpdateManyWithoutProductNestedInput
   variants?: Prisma.ProductVariantUpdateManyWithoutProductNestedInput
 }
 
 export type ProductUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  categoryId?: Prisma.StringFieldUpdateOperationsInput | string
+  categoryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   slug?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -423,6 +434,7 @@ export type ProductUncheckedUpdateInput = {
   discountPercent?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   salePrice?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   isOnSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  variantAxes?: Prisma.ProductUpdatevariantAxesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -432,7 +444,7 @@ export type ProductUncheckedUpdateInput = {
 
 export type ProductCreateManyInput = {
   id?: string
-  categoryId: string
+  categoryId?: string | null
   name: string
   slug: string
   description?: string | null
@@ -440,6 +452,7 @@ export type ProductCreateManyInput = {
   discountPercent?: number | null
   salePrice?: number | null
   isOnSale?: boolean
+  variantAxes?: Prisma.ProductCreatevariantAxesInput | string[]
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -454,6 +467,7 @@ export type ProductUpdateManyMutationInput = {
   discountPercent?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   salePrice?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   isOnSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  variantAxes?: Prisma.ProductUpdatevariantAxesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -461,7 +475,7 @@ export type ProductUpdateManyMutationInput = {
 
 export type ProductUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  categoryId?: Prisma.StringFieldUpdateOperationsInput | string
+  categoryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   slug?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -469,6 +483,7 @@ export type ProductUncheckedUpdateManyInput = {
   discountPercent?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   salePrice?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   isOnSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  variantAxes?: Prisma.ProductUpdatevariantAxesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -484,6 +499,14 @@ export type ProductOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
 }
 
+export type StringNullableListFilter<$PrismaModel = never> = {
+  equals?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel> | null
+  has?: string | Prisma.StringFieldRefInput<$PrismaModel> | null
+  hasEvery?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
+  hasSome?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
+  isEmpty?: boolean
+}
+
 export type ProductCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
@@ -494,6 +517,7 @@ export type ProductCountOrderByAggregateInput = {
   discountPercent?: Prisma.SortOrder
   salePrice?: Prisma.SortOrder
   isOnSale?: Prisma.SortOrder
+  variantAxes?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -588,6 +612,10 @@ export type ProductUncheckedUpdateManyWithoutCategoryNestedInput = {
   deleteMany?: Prisma.ProductScalarWhereInput | Prisma.ProductScalarWhereInput[]
 }
 
+export type ProductCreatevariantAxesInput = {
+  set: string[]
+}
+
 export type IntFieldUpdateOperationsInput = {
   set?: number
   increment?: number
@@ -602,6 +630,11 @@ export type NullableIntFieldUpdateOperationsInput = {
   decrement?: number
   multiply?: number
   divide?: number
+}
+
+export type ProductUpdatevariantAxesInput = {
+  set?: string[]
+  push?: string | string[]
 }
 
 export type ProductCreateNestedOneWithoutImagesInput = {
@@ -641,6 +674,7 @@ export type ProductCreateWithoutCategoryInput = {
   discountPercent?: number | null
   salePrice?: number | null
   isOnSale?: boolean
+  variantAxes?: Prisma.ProductCreatevariantAxesInput | string[]
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -657,6 +691,7 @@ export type ProductUncheckedCreateWithoutCategoryInput = {
   discountPercent?: number | null
   salePrice?: number | null
   isOnSale?: boolean
+  variantAxes?: Prisma.ProductCreatevariantAxesInput | string[]
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -695,7 +730,7 @@ export type ProductScalarWhereInput = {
   OR?: Prisma.ProductScalarWhereInput[]
   NOT?: Prisma.ProductScalarWhereInput | Prisma.ProductScalarWhereInput[]
   id?: Prisma.StringFilter<"Product"> | string
-  categoryId?: Prisma.StringFilter<"Product"> | string
+  categoryId?: Prisma.StringNullableFilter<"Product"> | string | null
   name?: Prisma.StringFilter<"Product"> | string
   slug?: Prisma.StringFilter<"Product"> | string
   description?: Prisma.StringNullableFilter<"Product"> | string | null
@@ -703,6 +738,7 @@ export type ProductScalarWhereInput = {
   discountPercent?: Prisma.IntNullableFilter<"Product"> | number | null
   salePrice?: Prisma.IntNullableFilter<"Product"> | number | null
   isOnSale?: Prisma.BoolFilter<"Product"> | boolean
+  variantAxes?: Prisma.StringNullableListFilter<"Product">
   isActive?: Prisma.BoolFilter<"Product"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Product"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Product"> | Date | string
@@ -717,16 +753,17 @@ export type ProductCreateWithoutImagesInput = {
   discountPercent?: number | null
   salePrice?: number | null
   isOnSale?: boolean
+  variantAxes?: Prisma.ProductCreatevariantAxesInput | string[]
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
-  category: Prisma.CategoryCreateNestedOneWithoutProductsInput
+  category?: Prisma.CategoryCreateNestedOneWithoutProductsInput
   variants?: Prisma.ProductVariantCreateNestedManyWithoutProductInput
 }
 
 export type ProductUncheckedCreateWithoutImagesInput = {
   id?: string
-  categoryId: string
+  categoryId?: string | null
   name: string
   slug: string
   description?: string | null
@@ -734,6 +771,7 @@ export type ProductUncheckedCreateWithoutImagesInput = {
   discountPercent?: number | null
   salePrice?: number | null
   isOnSale?: boolean
+  variantAxes?: Prisma.ProductCreatevariantAxesInput | string[]
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -765,16 +803,17 @@ export type ProductUpdateWithoutImagesInput = {
   discountPercent?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   salePrice?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   isOnSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  variantAxes?: Prisma.ProductUpdatevariantAxesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  category?: Prisma.CategoryUpdateOneRequiredWithoutProductsNestedInput
+  category?: Prisma.CategoryUpdateOneWithoutProductsNestedInput
   variants?: Prisma.ProductVariantUpdateManyWithoutProductNestedInput
 }
 
 export type ProductUncheckedUpdateWithoutImagesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  categoryId?: Prisma.StringFieldUpdateOperationsInput | string
+  categoryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   slug?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -782,6 +821,7 @@ export type ProductUncheckedUpdateWithoutImagesInput = {
   discountPercent?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   salePrice?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   isOnSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  variantAxes?: Prisma.ProductUpdatevariantAxesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -797,16 +837,17 @@ export type ProductCreateWithoutVariantsInput = {
   discountPercent?: number | null
   salePrice?: number | null
   isOnSale?: boolean
+  variantAxes?: Prisma.ProductCreatevariantAxesInput | string[]
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
-  category: Prisma.CategoryCreateNestedOneWithoutProductsInput
+  category?: Prisma.CategoryCreateNestedOneWithoutProductsInput
   images?: Prisma.ProductImageCreateNestedManyWithoutProductInput
 }
 
 export type ProductUncheckedCreateWithoutVariantsInput = {
   id?: string
-  categoryId: string
+  categoryId?: string | null
   name: string
   slug: string
   description?: string | null
@@ -814,6 +855,7 @@ export type ProductUncheckedCreateWithoutVariantsInput = {
   discountPercent?: number | null
   salePrice?: number | null
   isOnSale?: boolean
+  variantAxes?: Prisma.ProductCreatevariantAxesInput | string[]
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -845,16 +887,17 @@ export type ProductUpdateWithoutVariantsInput = {
   discountPercent?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   salePrice?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   isOnSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  variantAxes?: Prisma.ProductUpdatevariantAxesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  category?: Prisma.CategoryUpdateOneRequiredWithoutProductsNestedInput
+  category?: Prisma.CategoryUpdateOneWithoutProductsNestedInput
   images?: Prisma.ProductImageUpdateManyWithoutProductNestedInput
 }
 
 export type ProductUncheckedUpdateWithoutVariantsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  categoryId?: Prisma.StringFieldUpdateOperationsInput | string
+  categoryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   name?: Prisma.StringFieldUpdateOperationsInput | string
   slug?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -862,6 +905,7 @@ export type ProductUncheckedUpdateWithoutVariantsInput = {
   discountPercent?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   salePrice?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   isOnSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  variantAxes?: Prisma.ProductUpdatevariantAxesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -877,6 +921,7 @@ export type ProductCreateManyCategoryInput = {
   discountPercent?: number | null
   salePrice?: number | null
   isOnSale?: boolean
+  variantAxes?: Prisma.ProductCreatevariantAxesInput | string[]
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -891,6 +936,7 @@ export type ProductUpdateWithoutCategoryInput = {
   discountPercent?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   salePrice?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   isOnSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  variantAxes?: Prisma.ProductUpdatevariantAxesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -907,6 +953,7 @@ export type ProductUncheckedUpdateWithoutCategoryInput = {
   discountPercent?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   salePrice?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   isOnSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  variantAxes?: Prisma.ProductUpdatevariantAxesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -923,6 +970,7 @@ export type ProductUncheckedUpdateManyWithoutCategoryInput = {
   discountPercent?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   salePrice?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   isOnSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  variantAxes?: Prisma.ProductUpdatevariantAxesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -978,10 +1026,11 @@ export type ProductSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   discountPercent?: boolean
   salePrice?: boolean
   isOnSale?: boolean
+  variantAxes?: boolean
   isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
-  category?: boolean | Prisma.CategoryDefaultArgs<ExtArgs>
+  category?: boolean | Prisma.Product$categoryArgs<ExtArgs>
   images?: boolean | Prisma.Product$imagesArgs<ExtArgs>
   variants?: boolean | Prisma.Product$variantsArgs<ExtArgs>
   _count?: boolean | Prisma.ProductCountOutputTypeDefaultArgs<ExtArgs>
@@ -997,10 +1046,11 @@ export type ProductSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   discountPercent?: boolean
   salePrice?: boolean
   isOnSale?: boolean
+  variantAxes?: boolean
   isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
-  category?: boolean | Prisma.CategoryDefaultArgs<ExtArgs>
+  category?: boolean | Prisma.Product$categoryArgs<ExtArgs>
 }, ExtArgs["result"]["product"]>
 
 export type ProductSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1013,10 +1063,11 @@ export type ProductSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   discountPercent?: boolean
   salePrice?: boolean
   isOnSale?: boolean
+  variantAxes?: boolean
   isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
-  category?: boolean | Prisma.CategoryDefaultArgs<ExtArgs>
+  category?: boolean | Prisma.Product$categoryArgs<ExtArgs>
 }, ExtArgs["result"]["product"]>
 
 export type ProductSelectScalar = {
@@ -1029,35 +1080,36 @@ export type ProductSelectScalar = {
   discountPercent?: boolean
   salePrice?: boolean
   isOnSale?: boolean
+  variantAxes?: boolean
   isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type ProductOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "categoryId" | "name" | "slug" | "description" | "basePrice" | "discountPercent" | "salePrice" | "isOnSale" | "isActive" | "createdAt" | "updatedAt", ExtArgs["result"]["product"]>
+export type ProductOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "categoryId" | "name" | "slug" | "description" | "basePrice" | "discountPercent" | "salePrice" | "isOnSale" | "variantAxes" | "isActive" | "createdAt" | "updatedAt", ExtArgs["result"]["product"]>
 export type ProductInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  category?: boolean | Prisma.CategoryDefaultArgs<ExtArgs>
+  category?: boolean | Prisma.Product$categoryArgs<ExtArgs>
   images?: boolean | Prisma.Product$imagesArgs<ExtArgs>
   variants?: boolean | Prisma.Product$variantsArgs<ExtArgs>
   _count?: boolean | Prisma.ProductCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type ProductIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  category?: boolean | Prisma.CategoryDefaultArgs<ExtArgs>
+  category?: boolean | Prisma.Product$categoryArgs<ExtArgs>
 }
 export type ProductIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  category?: boolean | Prisma.CategoryDefaultArgs<ExtArgs>
+  category?: boolean | Prisma.Product$categoryArgs<ExtArgs>
 }
 
 export type $ProductPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Product"
   objects: {
-    category: Prisma.$CategoryPayload<ExtArgs>
+    category: Prisma.$CategoryPayload<ExtArgs> | null
     images: Prisma.$ProductImagePayload<ExtArgs>[]
     variants: Prisma.$ProductVariantPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
-    categoryId: string
+    categoryId: string | null
     name: string
     slug: string
     description: string | null
@@ -1065,6 +1117,7 @@ export type $ProductPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     discountPercent: number | null
     salePrice: number | null
     isOnSale: boolean
+    variantAxes: string[]
     isActive: boolean
     createdAt: Date
     updatedAt: Date
@@ -1462,7 +1515,7 @@ readonly fields: ProductFieldRefs;
  */
 export interface Prisma__ProductClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
-  category<T extends Prisma.CategoryDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.CategoryDefaultArgs<ExtArgs>>): Prisma.Prisma__CategoryClient<runtime.Types.Result.GetResult<Prisma.$CategoryPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  category<T extends Prisma.Product$categoryArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Product$categoryArgs<ExtArgs>>): Prisma.Prisma__CategoryClient<runtime.Types.Result.GetResult<Prisma.$CategoryPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   images<T extends Prisma.Product$imagesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Product$imagesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ProductImagePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   variants<T extends Prisma.Product$variantsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Product$variantsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ProductVariantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
@@ -1503,6 +1556,7 @@ export interface ProductFieldRefs {
   readonly discountPercent: Prisma.FieldRef<"Product", 'Int'>
   readonly salePrice: Prisma.FieldRef<"Product", 'Int'>
   readonly isOnSale: Prisma.FieldRef<"Product", 'Boolean'>
+  readonly variantAxes: Prisma.FieldRef<"Product", 'String[]'>
   readonly isActive: Prisma.FieldRef<"Product", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"Product", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Product", 'DateTime'>
@@ -1904,6 +1958,25 @@ export type ProductDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Inter
    * Limit how many Products to delete.
    */
   limit?: number
+}
+
+/**
+ * Product.category
+ */
+export type Product$categoryArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Category
+   */
+  select?: Prisma.CategorySelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Category
+   */
+  omit?: Prisma.CategoryOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CategoryInclude<ExtArgs> | null
+  where?: Prisma.CategoryWhereInput
 }
 
 /**

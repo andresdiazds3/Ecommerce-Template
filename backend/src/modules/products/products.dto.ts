@@ -31,25 +31,77 @@ const priceCopSchema = z
   .min(100, 'El precio mínimo es $100 COP')
   .max(1_000_000_000, 'El precio supera el límite permitido');
 
+const variantAxesSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1, 'El nombre del atributo no puede estar vacío')
+      .max(40, 'El nombre del atributo no puede superar los 40 caracteres'),
+  )
+  .max(3, 'Puedes definir máximo 3 atributos por producto');
+
+const variantAttributesSchema = z
+  .record(
+    z
+      .string()
+      .trim()
+      .min(1, 'El nombre del atributo no puede estar vacío')
+      .max(40, 'El nombre del atributo no puede superar los 40 caracteres'),
+    z
+      .string()
+      .trim()
+      .max(60, 'El valor del atributo no puede superar los 60 caracteres'),
+  )
+  .refine(
+    (record) => Object.keys(record).length <= 5,
+    'Una variante puede tener máximo 5 atributos',
+  )
+  .optional();
+
 export const variantPayloadSchema = z
   .object({
     sku: skuSchema,
     color: optionalShortText(50, 'El color'),
     size: optionalShortText(50, 'La talla'),
+    attributes: variantAttributesSchema,
     label: optionalShortText(120, 'La etiqueta'),
     priceOverride: priceCopSchema.nullable().optional(),
     stock: stockSchema.default(0),
   })
   .refine(
-    (data) => Boolean(data.label?.trim() || data.color?.trim() || data.size?.trim()),
+    (data) => {
+      const hasAttributeValue = Object.values(data.attributes ?? {}).some(
+        (value) => value.trim().length > 0,
+      );
+      return Boolean(
+        data.label?.trim() ||
+          data.color?.trim() ||
+          data.size?.trim() ||
+          hasAttributeValue,
+      );
+    },
     {
-      message: 'Debes indicar una etiqueta o al menos un color o talla para la variante',
+      message:
+        'Debes indicar una etiqueta o al menos un atributo (color, talla, gramaje, etc.) para la variante',
       path: ['label'],
     },
   );
 
+const optionalCategoryIdSchema = z.preprocess(
+  (val) => {
+    if (val === '' || val === null) return null;
+    return val;
+  },
+  z
+    .string()
+    .uuid('Debes seleccionar una categoría válida')
+    .nullable()
+    .optional(),
+);
+
 export const updateProductSchema = z.object({
-  categoryId: z.string().uuid('Debes seleccionar una categoría válida'),
+  categoryId: optionalCategoryIdSchema,
   name: z
     .string()
     .trim()
@@ -57,6 +109,7 @@ export const updateProductSchema = z.object({
     .max(140, 'El nombre no puede superar los 140 caracteres'),
   description: optionalShortText(2000, 'La descripción'),
   basePrice: priceCopSchema,
+  variantAxes: variantAxesSchema.optional(),
 });
 
 export const createProductSchema = updateProductSchema.extend({
@@ -127,7 +180,7 @@ export const updateProductDiscountSchema = z
   );
 
 export const updateProductImageSchema = z.object({
-  color: optionalShortText(50, 'El color').nullable(),
+  color: optionalShortText(120, 'La opción asociada').nullable(),
 });
 
 export const adminProductsQuerySchema = z.object({
@@ -169,6 +222,7 @@ export interface PublicProductFilters {
   search?: string;
   categorySlug?: string;
   onSale?: boolean;
+  enableCategories?: boolean;
   sort: 'newest' | 'price_asc' | 'price_desc';
   page: number;
   limit: number;
@@ -181,11 +235,12 @@ export interface AdminProductFilters {
 }
 
 export interface ProductWriteData {
-  categoryId: string;
+  categoryId: string | null;
   name: string;
   slug: string;
   description: string | null;
   basePrice: number;
+  variantAxes: string[];
 }
 
 export interface ProductDiscountWriteData {
@@ -198,6 +253,7 @@ export interface VariantWriteData {
   sku: string;
   color: string | null;
   size: string | null;
+  attributes: Record<string, string>;
   label: string;
   priceOverride: number | null;
   stock: number;

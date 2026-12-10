@@ -22,6 +22,7 @@ import { formatCOP } from '@/shared/utils/currency';
 interface ProductListItemProps {
   product: AdminProductItem;
   trackInventory: boolean;
+  enableCategories: boolean;
   isBusy: boolean;
   isVariantsExpanded: boolean;
   onToggleVariants: (productId: string) => void;
@@ -42,6 +43,7 @@ interface ProductListItemProps {
 export function ProductListItem({
   product,
   trackInventory,
+  enableCategories,
   isBusy,
   isVariantsExpanded,
   onToggleVariants,
@@ -134,7 +136,12 @@ export function ProductListItem({
                   tone={product.isActive ? 'solid' : 'subtle'}
                   showIndicator
                 />
-                <StatusTag label={product.category.name} tone="neutral" />
+                {enableCategories ? (
+                  <StatusTag
+                    label={product.category?.name ?? 'Sin categoría'}
+                    tone={product.category ? 'neutral' : 'subtle'}
+                  />
+                ) : null}
                 {product.pricing.hasActiveDiscount ? (
                   <StatusTag
                     label={

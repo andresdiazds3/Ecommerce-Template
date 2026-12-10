@@ -131,6 +131,7 @@ export const ProductScalarFieldEnum = {
   discountPercent: 'discountPercent',
   salePrice: 'salePrice',
   isOnSale: 'isOnSale',
+  variantAxes: 'variantAxes',
   isActive: 'isActive',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -159,6 +160,7 @@ export const ProductVariantScalarFieldEnum = {
   sku: 'sku',
   color: 'color',
   size: 'size',
+  attributes: 'attributes',
   label: 'label',
   priceOverride: 'priceOverride',
   applyDiscount: 'applyDiscount',
@@ -242,6 +244,7 @@ export const StoreSettingsScalarFieldEnum = {
   enableBankTransfer: 'enableBankTransfer',
   enableCashOnDelivery: 'enableCashOnDelivery',
   trackInventory: 'trackInventory',
+  enableCategories: 'enableCategories',
   whatsappMessageTemplate: 'whatsappMessageTemplate',
   codEmailMessageTemplate: 'codEmailMessageTemplate',
   orderNotificationEmail: 'orderNotificationEmail',

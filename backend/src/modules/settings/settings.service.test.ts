@@ -36,6 +36,7 @@ describe('SettingsService & DTO — Configuración comercial de tienda', () => {
         enableBankTransfer: true,
         enableCashOnDelivery: true,
         trackInventory: false,
+        enableCategories: false,
         whatsappMessageTemplate: 'Plantilla privada admin',
         codEmailMessageTemplate: 'Plantilla privada COD',
         orderNotificationEmail: 'dueno@tienda.co',
@@ -49,6 +50,7 @@ describe('SettingsService & DTO — Configuración comercial de tienda', () => {
 
     expect(pub.enableCashOnDelivery).toBe(true);
     expect(pub.trackInventory).toBe(false);
+    expect(pub.enableCategories).toBe(false);
     expect(pub.localCityShippingCop).toBe(7000);
     expect(
       Object.prototype.hasOwnProperty.call(pub, 'whatsappMessageTemplate'),

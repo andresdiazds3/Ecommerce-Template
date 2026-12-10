@@ -8,7 +8,9 @@ import {
   ShoppingCart,
   Store,
 } from 'lucide-react';
+import { useEffect } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useStoreSettingsStore } from '@/features/admin/settings/store/storeSettings.store';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 import { BrandMark } from '@/shared/components/ui/BrandMark';
 
@@ -26,7 +28,19 @@ const ADMIN_NAV_ITEMS = [
  */
 export function AdminLayout() {
   const { user, clearSession } = useAuthStore();
+  const enableCategories = useStoreSettingsStore(
+    (state) => state.enableCategories,
+  );
+  const loadStoreSettings = useStoreSettingsStore((state) => state.load);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    void loadStoreSettings();
+  }, [loadStoreSettings]);
+
+  const visibleNavItems = enableCategories
+    ? ADMIN_NAV_ITEMS
+    : ADMIN_NAV_ITEMS.filter((item) => item.to !== '/admin/categorias');
 
   function handleLogout() {
     clearSession();
@@ -46,7 +60,7 @@ export function AdminLayout() {
           </div>
 
           <nav className="space-y-1">
-            {ADMIN_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+            {visibleNavItems.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -123,7 +137,7 @@ export function AdminLayout() {
         </div>
 
         <nav className="mt-3 flex flex-wrap gap-1.5">
-          {ADMIN_NAV_ITEMS.map(({ to, label }) => (
+          {visibleNavItems.map(({ to, label }) => (
             <NavLink
               key={to}
               to={to}

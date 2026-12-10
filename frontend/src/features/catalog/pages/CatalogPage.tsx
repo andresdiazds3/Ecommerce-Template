@@ -10,6 +10,7 @@ import {
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useStoreSettingsStore } from '@/features/admin/settings/store/storeSettings.store';
 import { catalogApi } from '@/features/catalog/api/catalog.api';
 import {
   ProductCard,
@@ -43,8 +44,14 @@ function parseSort(value: string | null): CatalogSort {
  */
 export function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const enableCategories = useStoreSettingsStore(
+    (state) => state.enableCategories,
+  );
+  const isSettingsLoaded = useStoreSettingsStore((state) => state.isLoaded);
+  const loadStoreSettings = useStoreSettingsStore((state) => state.load);
 
-  const categorySlug = searchParams.get('category') ?? '';
+  const rawCategorySlug = searchParams.get('category') ?? '';
+  const categorySlug = enableCategories ? rawCategorySlug : '';
   const urlSearch = searchParams.get('search') ?? '';
   const onSaleOnly = searchParams.get('onSale') === 'true';
   const sort = parseSort(searchParams.get('sort'));
@@ -95,9 +102,10 @@ export function CatalogPage() {
     return () => window.clearTimeout(timer);
   }, [searchInput, urlSearch, searchParams, setSearchParams]);
 
-  // Carga categorías públicas una sola vez
+  // Carga categorías públicas y flags de tienda una sola vez
   useEffect(() => {
     let active = true;
+    void loadStoreSettings();
     catalogApi
       .listCategories()
       .then((list) => {
@@ -107,7 +115,7 @@ export function CatalogPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadStoreSettings]);
 
   // Carga productos del catálogo ante cualquier cambio de filtro/página
   useEffect(() => {
@@ -228,8 +236,8 @@ export function CatalogPage() {
         </div>
       )}
 
-      {/* Pestañas arquitectónicas de categorías (sin pills/círculos genéricos) */}
-      {categories.length > 0 ? (
+      {/* Pestañas arquitectónicas de categorías (ocultas si enableCategories = false) */}
+      {isSettingsLoaded && enableCategories && categories.length > 0 ? (
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
           <button
             type="button"

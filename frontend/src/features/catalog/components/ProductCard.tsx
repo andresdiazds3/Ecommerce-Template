@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import type { PublicProduct } from '@/features/catalog/dto/catalog.dto';
 import { resolveColorSwatch } from '@/shared/utils/colorSwatches';
 import { formatCOP } from '@/shared/utils/currency';
+import { getDistinctAxisValues } from '@/shared/utils/variantAttributes';
 
 interface ProductCardProps {
   product: PublicProduct;
@@ -17,34 +18,26 @@ interface ProductCardProps {
  * - Swatches de color interactivos que cambian la foto usando `ProductImage.color`.
  */
 export function ProductCard({ product }: ProductCardProps) {
-  const [selectedColor, setSelectedColor] = useState<string | null>(null);
+  const [pinnedColor, setPinnedColor] = useState<string | null>(null);
+  const [hoveredColor, setHoveredColor] = useState<string | null>(null);
+  const activeColor = hoveredColor ?? pinnedColor;
 
-  const distinctColors = useMemo(() => {
-    const seen = new Set<string>();
-    const list: string[] = [];
-    for (const variant of product.variants) {
-      const color = variant.color?.trim();
-      if (!color) continue;
-      const key = color.toLowerCase();
-      if (!seen.has(key)) {
-        seen.add(key);
-        list.push(color);
-      }
-    }
-    return list;
-  }, [product.variants]);
+  const distinctColors = useMemo(
+    () => getDistinctAxisValues(product.variants, 'Color'),
+    [product.variants],
+  );
 
   const primaryImage =
     product.images.find((img) => img.isPrimary) ?? product.images[0] ?? null;
 
   const colorMatchedImage = useMemo(() => {
-    if (!selectedColor) return null;
-    const target = selectedColor.toLowerCase();
+    if (!activeColor) return null;
+    const target = activeColor.toLowerCase();
     return (
       product.images.find((img) => img.color?.trim().toLowerCase() === target) ??
       null
     );
-  }, [product.images, selectedColor]);
+  }, [product.images, activeColor]);
 
   const activeImage = colorMatchedImage ?? primaryImage;
 
@@ -122,7 +115,9 @@ export function ProductCard({ product }: ProductCardProps) {
             </Link>
           </div>
 
-          <p className="text-xs text-zinc-500">{product.category.name}</p>
+          {product.enableCategories !== false && product.category ? (
+            <p className="text-xs text-zinc-500">{product.category.name}</p>
+          ) : null}
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-0.5">
@@ -149,17 +144,23 @@ export function ProductCard({ product }: ProductCardProps) {
               {distinctColors.slice(0, 4).map((color) => {
                 const { hex, isLight } = resolveColorSwatch(color);
                 const isSelected =
-                  selectedColor?.toLowerCase() === color.toLowerCase();
+                  pinnedColor?.toLowerCase() === color.toLowerCase();
 
                 return (
                   <button
                     key={color}
                     type="button"
-                    title={color}
-                    aria-label={`Ver color ${color}`}
-                    onMouseEnter={() => setSelectedColor(color)}
+                    title={
+                      isSelected
+                        ? `${color} (clic para deseleccionar)`
+                        : color
+                    }
+                    aria-pressed={isSelected}
+                    aria-label={`${isSelected ? 'Deseleccionar' : 'Ver'} color ${color}`}
+                    onMouseEnter={() => setHoveredColor(color)}
+                    onMouseLeave={() => setHoveredColor(null)}
                     onClick={() =>
-                      setSelectedColor(isSelected ? null : color)
+                      setPinnedColor(isSelected ? null : color)
                     }
                     className={`h-3.5 w-3.5 rounded-[2px] transition-transform hover:scale-110 ${
                       isSelected

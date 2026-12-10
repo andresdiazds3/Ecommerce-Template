@@ -45,6 +45,14 @@
   --radius-container: 0.5rem;
 }
 
+/* Garantiza centrado vertical/horizontal real y tope de altura en todos los modales Dialog */
+@layer components {
+  dialog[open]:not([data-variant="fullscreen"]) {
+    margin: auto;
+    max-height: min(88dvh, calc(100dvh - 2rem));
+  }
+}
+
 /* ==========================================================================
    Animaciones tecnológicas del Hero Horizon (monocromático, GPU-acelerado)
    ========================================================================== */

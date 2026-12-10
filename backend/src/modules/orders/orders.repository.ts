@@ -112,6 +112,7 @@ export class OrdersRepository {
         sku: true,
         color: true,
         size: true,
+        attributes: true,
         label: true,
         priceOverride: true,
         applyDiscount: true,

@@ -42,10 +42,18 @@ export class ProductsService {
     private readonly pendingCheckoutCanceller?: PendingCheckoutCanceller,
   ) {}
 
-  private async resolveTrackInventory(): Promise<boolean> {
-    if (!this.settingsRepo) return true;
+  private async resolveCatalogFlags(): Promise<{
+    trackInventory: boolean;
+    enableCategories: boolean;
+  }> {
+    if (!this.settingsRepo) {
+      return { trackInventory: true, enableCategories: true };
+    }
     const settings = await this.settingsRepo.getOrCreate();
-    return settings.trackInventory;
+    return {
+      trackInventory: settings.trackInventory,
+      enableCategories: settings.enableCategories ?? true,
+    };
   }
 
   private attachPricing<T extends PricingInput>(product: T) {
@@ -63,7 +71,11 @@ export class ProductsService {
         stock: number;
       }>;
     },
-  >(product: T, trackInventory: boolean) {
+  >(
+    product: T,
+    flags: { trackInventory: boolean; enableCategories: boolean },
+  ) {
+    const { trackInventory, enableCategories } = flags;
     const basePricing = calculateEffectivePrice(product);
     const enrichedVariants = product.variants.map((variant) => ({
       ...variant,
@@ -116,26 +128,26 @@ export class ProductsService {
       minEffectivePrice,
       hasStock,
       trackInventory,
+      enableCategories,
     };
   }
 
   async listPublic(query: PublicProductsQueryDto) {
-    const [{ items, total }, trackInventory] = await Promise.all([
-      this.productsRepo.findPublicCatalog({
-        search: query.search?.trim() || undefined,
-        categorySlug: query.category?.trim() || undefined,
-        onSale: query.onSale === 'true' ? true : undefined,
-        sort: query.sort,
-        page: query.page,
-        limit: query.limit,
-      }),
-      this.resolveTrackInventory(),
-    ]);
+    const flags = await this.resolveCatalogFlags();
+    const { items, total } = await this.productsRepo.findPublicCatalog({
+      search: query.search?.trim() || undefined,
+      categorySlug: flags.enableCategories
+        ? query.category?.trim() || undefined
+        : undefined,
+      onSale: query.onSale === 'true' ? true : undefined,
+      enableCategories: flags.enableCategories,
+      sort: query.sort,
+      page: query.page,
+      limit: query.limit,
+    });
 
     return {
-      products: items.map((product) =>
-        this.enrichPublicProduct(product, trackInventory),
-      ),
+      products: items.map((product) => this.enrichPublicProduct(product, flags)),
       pagination: {
         page: query.page,
         limit: query.limit,
@@ -146,14 +158,15 @@ export class ProductsService {
   }
 
   async getPublicBySlug(slug: string) {
-    const [product, trackInventory] = await Promise.all([
-      this.productsRepo.findPublicBySlug(slug),
-      this.resolveTrackInventory(),
-    ]);
+    const flags = await this.resolveCatalogFlags();
+    const product = await this.productsRepo.findPublicBySlug(
+      slug,
+      flags.enableCategories,
+    );
     if (!product) {
       throw AppError.notFound('Producto no encontrado');
     }
-    return this.enrichPublicProduct(product, trackInventory);
+    return this.enrichPublicProduct(product, flags);
   }
 
   async listForAdmin(query: AdminProductsQueryDto = {}) {
@@ -188,16 +201,76 @@ export class ProductsService {
     return slug;
   }
 
-  private normalizeVariantData(dto: VariantPayloadDto): VariantWriteData {
+  private normalizeVariantAxes(axes?: string[]): string[] {
+    if (!axes || axes.length === 0) return [];
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const raw of axes) {
+      const cleaned = raw.trim();
+      if (!cleaned) continue;
+      const key = cleaned.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        result.push(cleaned);
+      }
+      if (result.length >= 3) break;
+    }
+    return result;
+  }
+
+  private normalizeVariantData(
+    dto: VariantPayloadDto,
+    productAxes: readonly string[] = [],
+  ): VariantWriteData {
     const sku = dto.sku.trim().toUpperCase();
-    const color = dto.color?.trim() || null;
-    const size = dto.size?.trim() || null;
+    const rawEntries: Array<[string, string]> = [];
+    for (const [rawKey, rawValue] of Object.entries(dto.attributes ?? {})) {
+      const key = rawKey.trim();
+      const value = rawValue.trim();
+      if (key && value) {
+        rawEntries.push([key, value]);
+      }
+    }
+
+    // Ordena las claves según `productAxes` para garantizar que `label` sea 100% determinista
+    const attributes: Record<string, string> = {};
+    const consumedKeys = new Set<string>();
+    for (const axis of productAxes) {
+      const canonicalAxis = axis.trim();
+      if (!canonicalAxis) continue;
+      const found = rawEntries.find(
+        ([k]) => k.toLowerCase() === canonicalAxis.toLowerCase(),
+      );
+      if (found) {
+        attributes[canonicalAxis] = found[1];
+        consumedKeys.add(found[0].toLowerCase());
+      }
+    }
+    for (const [key, value] of rawEntries) {
+      if (!consumedKeys.has(key.toLowerCase())) {
+        attributes[key] = value;
+      }
+    }
+
+    const attrColorEntry = Object.entries(attributes).find(([key]) =>
+      /^color(es)?$/i.test(key),
+    );
+    const attrSizeEntry = Object.entries(attributes).find(([key]) =>
+      /^(talla|size)$/i.test(key),
+    );
+
+    const color = dto.color?.trim() || attrColorEntry?.[1] || null;
+    const size = dto.size?.trim() || attrSizeEntry?.[1] || null;
+    const attributeValues = Object.values(attributes);
     const label =
-      dto.label?.trim() || [color, size].filter(Boolean).join(' / ');
+      dto.label?.trim() ||
+      (attributeValues.length > 0
+        ? attributeValues.join(' / ')
+        : [color, size].filter(Boolean).join(' / '));
 
     if (!label) {
       throw AppError.badRequest(
-        'La variante debe incluir una etiqueta o al menos color/talla',
+        'La variante debe incluir una etiqueta o al menos un atributo válido',
       );
     }
 
@@ -221,6 +294,7 @@ export class ProductsService {
       sku,
       color,
       size,
+      attributes,
       label,
       priceOverride,
       stock: dto.stock,
@@ -245,7 +319,14 @@ export class ProductsService {
   }
 
   async create(dto: CreateProductDto) {
-    await this.ensureCategoryExists(dto.categoryId);
+    const { enableCategories } = await this.resolveCatalogFlags();
+    const resolvedCategoryId = dto.categoryId ?? null;
+
+    if (resolvedCategoryId) {
+      await this.ensureCategoryExists(resolvedCategoryId);
+    } else if (enableCategories) {
+      throw AppError.badRequest('Debes seleccionar una categoría válida');
+    }
 
     const slug = this.generateValidSlug(dto.name);
     const existingSlug = await this.productsRepo.findBySlug(slug);
@@ -254,15 +335,16 @@ export class ProductsService {
     }
 
     const productData = {
-      categoryId: dto.categoryId,
+      categoryId: resolvedCategoryId,
       name: dto.name,
       slug,
       description: dto.description ? dto.description : null,
       basePrice: dto.basePrice,
+      variantAxes: this.normalizeVariantAxes(dto.variantAxes),
     };
 
     const normalizedVariants = (dto.variants ?? []).map((variant) =>
-      this.normalizeVariantData(variant),
+      this.normalizeVariantData(variant, productData.variantAxes),
     );
 
     if (normalizedVariants.length === 0) {
@@ -309,8 +391,22 @@ export class ProductsService {
   }
 
   async update(id: string, dto: UpdateProductDto) {
-    const existing = await this.getById(id);
-    await this.ensureCategoryExists(dto.categoryId);
+    const [existing, { enableCategories }] = await Promise.all([
+      this.getById(id),
+      this.resolveCatalogFlags(),
+    ]);
+
+    // Si categorías está apagado y el formulario no envió `categoryId`, preservamos el vínculo previo
+    const resolvedCategoryId =
+      dto.categoryId === undefined
+        ? existing.categoryId
+        : (dto.categoryId ?? null);
+
+    if (resolvedCategoryId) {
+      await this.ensureCategoryExists(resolvedCategoryId);
+    } else if (enableCategories) {
+      throw AppError.badRequest('Debes seleccionar una categoría válida');
+    }
 
     if (existing.salePrice != null && dto.basePrice <= existing.salePrice) {
       throw AppError.badRequest(
@@ -325,11 +421,15 @@ export class ProductsService {
     }
 
     const updated = await this.productsRepo.update(id, {
-      categoryId: dto.categoryId,
+      categoryId: resolvedCategoryId,
       name: dto.name,
       slug,
       description: dto.description ? dto.description : null,
       basePrice: dto.basePrice,
+      variantAxes:
+        dto.variantAxes !== undefined
+          ? this.normalizeVariantAxes(dto.variantAxes)
+          : (existing.variantAxes ?? []),
     });
     return this.attachPricing(updated);
   }
@@ -499,9 +599,9 @@ export class ProductsService {
   }
 
   async addVariant(productId: string, dto: VariantPayloadDto) {
-    await this.getById(productId);
+    const product = await this.getById(productId);
 
-    const normalized = this.normalizeVariantData(dto);
+    const normalized = this.normalizeVariantData(dto, product.variantAxes);
     const existingSku = await this.productsRepo.findVariantBySku(normalized.sku);
     if (existingSku) {
       throw AppError.conflict(
@@ -520,9 +620,12 @@ export class ProductsService {
     variantId: string,
     dto: VariantPayloadDto,
   ) {
-    await this.getOwnedVariantOrThrow(productId, variantId);
+    const [product] = await Promise.all([
+      this.getById(productId),
+      this.getOwnedVariantOrThrow(productId, variantId),
+    ]);
 
-    const normalized = this.normalizeVariantData(dto);
+    const normalized = this.normalizeVariantData(dto, product.variantAxes);
     const conflictingSku = await this.productsRepo.findVariantBySku(
       normalized.sku,
     );

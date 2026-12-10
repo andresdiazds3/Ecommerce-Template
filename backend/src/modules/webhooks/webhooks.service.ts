@@ -428,9 +428,11 @@ export class WebhooksService {
       }
 
       // Modo sin control de inventario (FIX-04): confirmar PAID sin descontar stock ni marcar PAID_OUT_OF_STOCK
-      const trackInventory = this.settingsRepo
-        ? (await this.settingsRepo.getOrCreate(tx)).trackInventory
-        : true;
+      const storeSettings = this.settingsRepo
+        ? await this.settingsRepo.getOrCreate(tx)
+        : null;
+      const trackInventory = storeSettings?.trackInventory ?? true;
+      const enableCategories = storeSettings?.enableCategories ?? true;
 
       if (!trackInventory) {
         const variantIds = order.items
@@ -438,7 +440,11 @@ export class WebhooksService {
           .filter((id): id is string => Boolean(id));
         const hasInactiveItems =
           typeof this.webhooksRepo.hasInactiveCatalogItems === 'function'
-            ? await this.webhooksRepo.hasInactiveCatalogItems(variantIds, tx)
+            ? await this.webhooksRepo.hasInactiveCatalogItems(
+                variantIds,
+                tx,
+                enableCategories,
+              )
             : false;
 
         await this.webhooksRepo.markOrderPaid(

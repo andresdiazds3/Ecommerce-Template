@@ -10,6 +10,7 @@ import type { IEmailProvider } from '../../shared/providers/email/email.interfac
 import type { IPaymentProvider } from '../../shared/providers/payments/payment.interface.js';
 import { sanitizeForLog } from '../../shared/utils/logSanitizer.js';
 import { calculateVariantEffectivePrice } from '../../shared/utils/pricing.js';
+import { pickVariantImageUrl } from '../../shared/utils/variantImage.js';
 import {
   calculateServerShipping,
   type ShippingRuleInput,
@@ -157,6 +158,7 @@ export class OrdersService {
       | 'enableBankTransfer'
       | 'enableCashOnDelivery'
       | 'trackInventory'
+      | 'enableCategories'
       | 'whatsappMessageTemplate'
       | 'codEmailMessageTemplate'
       | 'orderNotificationEmail'
@@ -178,6 +180,7 @@ export class OrdersService {
       enableBankTransfer: true,
       enableCashOnDelivery: true,
       trackInventory: true,
+      enableCategories: true,
       whatsappMessageTemplate: null,
       codEmailMessageTemplate: null,
       orderNotificationEmail: null,
@@ -269,25 +272,6 @@ export class OrdersService {
         );
       }
     }
-  }
-
-  /**
-   * Selecciona la imagen más representativa para la variante comprada:
-   * prioriza una imagen asociada al mismo color y hace fallback a la imagen principal del producto.
-   */
-  private pickVariantImageUrl(
-    images: Array<{ url: string; color: string | null; isPrimary: boolean }>,
-    variantColor: string | null,
-  ): string | null {
-    if (images.length === 0) return null;
-    if (variantColor) {
-      const normalizedColor = variantColor.trim().toLowerCase();
-      const matched = images.find(
-        (img) => img.color?.trim().toLowerCase() === normalizedColor,
-      );
-      if (matched) return matched.url;
-    }
-    return images[0]?.url ?? null;
   }
 
   /**
@@ -397,6 +381,7 @@ export class OrdersService {
     destinationCity?: string | null,
     trackInventory = true,
     tx?: DbClient,
+    enableCategories = true,
   ): Promise<CheckoutQuoteResult> {
     const variantIds = requestedItems.map((item) => item.variantId);
     const dbVariants = await this.ordersRepo.findVariantsForCheckout(
@@ -419,10 +404,15 @@ export class OrdersService {
           );
         }
 
+        const isCategoryBlocked =
+          enableCategories &&
+          variant.product.category != null &&
+          !variant.product.category.isActive;
+
         if (
           !variant.isActive ||
           !variant.product.isActive ||
-          !variant.product.category.isActive
+          isCategoryBlocked
         ) {
           throw AppError.badRequest(
             `El artículo "${variant.product.name} (${variant.label})" ya no se encuentra disponible.`,
@@ -472,10 +462,7 @@ export class OrdersService {
           productName: variant.product.name,
           variantLabel: variant.label,
           sku: variant.sku,
-          imageUrl: this.pickVariantImageUrl(
-            variant.product.images,
-            variant.color,
-          ),
+          imageUrl: pickVariantImageUrl(variant.product.images, variant),
           unitBasePrice: pricing.basePrice,
           unitFinalPrice: pricing.effectivePrice,
           discountPercent: pricing.discountPercent,
@@ -531,6 +518,8 @@ export class OrdersService {
       settings,
       dto.shippingCity,
       settings.trackInventory,
+      undefined,
+      settings.enableCategories ?? true,
     );
   }
 
@@ -691,6 +680,7 @@ export class OrdersService {
           dto.shippingCity,
           settings.trackInventory,
           tx,
+          settings.enableCategories ?? true,
         );
         if (settings.trackInventory) {
           await this.reserveEvaluatedItemsAtomically(evaluated.items, tx);
@@ -849,6 +839,7 @@ export class OrdersService {
           dto.shippingCity,
           settings.trackInventory,
           tx,
+          settings.enableCategories ?? true,
         );
 
         // 1C) Reserva atómica ordenada por variantId (solo cuando el comercio controla inventario)

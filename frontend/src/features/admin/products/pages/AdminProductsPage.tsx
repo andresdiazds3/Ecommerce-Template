@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { adminCategoriesApi } from '@/features/admin/categories/api/adminCategories.api';
 import type { AdminCategoryItem } from '@/features/admin/categories/dto/adminCategories.dto';
 import { adminProductsApi } from '@/features/admin/products/api/adminProducts.api';
-import { storeSettingsApi } from '@/features/admin/settings/api/adminSettings.api';
+import { useStoreSettingsStore } from '@/features/admin/settings/store/storeSettings.store';
 import { ProductDiscountPanel } from '@/features/admin/products/components/ProductDiscountPanel';
 import { ProductFormCard } from '@/features/admin/products/components/ProductFormCard';
 import { ProductImagesPanel } from '@/features/admin/products/components/ProductImagesPanel';
@@ -33,6 +33,7 @@ import { AlertBanner } from '@/shared/components/ui/AlertBanner';
 import { StatusTag } from '@/shared/components/ui/StatusTag';
 import { formatCancelledCheckoutsNotice } from '@/shared/utils/adminFeedback';
 import { formatCOP } from '@/shared/utils/currency';
+import { getVariantAttributeMap } from '@/shared/utils/variantAttributes';
 
 const ALL_CATEGORIES = '__ALL__';
 const STATUS_FILTER_OPTIONS = [
@@ -56,9 +57,14 @@ type ActiveModal =
  * (crear/editar, fotos, oferta y confirmación de borrado) y paginación Astryx.
  */
 export function AdminProductsPage() {
+  const trackInventory = useStoreSettingsStore((state) => state.trackInventory);
+  const enableCategories = useStoreSettingsStore(
+    (state) => state.enableCategories,
+  );
+  const loadStoreSettings = useStoreSettingsStore((state) => state.load);
+
   const [products, setProducts] = useState<AdminProductItem[]>([]);
   const [categories, setCategories] = useState<AdminCategoryItem[]>([]);
-  const [trackInventory, setTrackInventory] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
@@ -92,15 +98,12 @@ export function AdminProductsPage() {
     Promise.all([
       adminProductsApi.list(),
       adminCategoriesApi.list(),
-      storeSettingsApi.getPublic().catch(() => null),
+      loadStoreSettings(),
     ])
-      .then(([productList, categoryList, publicSettings]) => {
+      .then(([productList, categoryList]) => {
         if (!active) return;
         setProducts(productList);
         setCategories(categoryList);
-        if (publicSettings) {
-          setTrackInventory(publicSettings.trackInventory);
-        }
       })
       .catch((error) => {
         if (active) setLoadError(extractApiErrorMessage(error));
@@ -112,12 +115,13 @@ export function AdminProductsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadStoreSettings]);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return products.filter((product) => {
       if (
+        enableCategories &&
         categoryFilter !== ALL_CATEGORIES &&
         product.categoryId !== categoryFilter
       ) {
@@ -144,11 +148,13 @@ export function AdminProductsPage() {
         (v) =>
           v.sku.toLowerCase().includes(q) ||
           v.label.toLowerCase().includes(q) ||
-          (v.color?.toLowerCase().includes(q) ?? false),
+          Object.values(getVariantAttributeMap(v)).some((val) =>
+            val.toLowerCase().includes(q),
+          ),
       );
       return matchesProduct || matchesVariant;
     });
-  }, [products, searchQuery, categoryFilter, statusFilter]);
+  }, [products, searchQuery, categoryFilter, statusFilter, enableCategories]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -638,9 +644,9 @@ export function AdminProductsPage() {
       {/* Barra de búsqueda y filtros */}
       <Card elevation="low" padding={4} width="100%">
         <div className="grid gap-3 md:grid-cols-12">
-          <div className="md:col-span-6">
+          <div className={enableCategories ? 'md:col-span-6' : 'md:col-span-8'}>
             <TextInput
-              label="Buscar por nombre, slug, SKU o color"
+              label="Buscar por nombre, slug, SKU o atributo"
               size="md"
               width="100%"
               startIcon={<Search className="h-4 w-4 text-zinc-400" />}
@@ -649,23 +655,25 @@ export function AdminProductsPage() {
                 setSearchQuery(val);
                 setPage(1);
               }}
-              placeholder="Ej. Camiseta, CAM-NEG-M o Blanco"
+              placeholder="Ej. Camiseta, 500 gr, CAM-NEG-M o Blanco"
             />
           </div>
-          <div className="md:col-span-3">
-            <Selector
-              label="Categoría"
-              size="md"
-              width="100%"
-              options={categoryFilterOptions}
-              value={categoryFilter}
-              onChange={(val) => {
-                setCategoryFilter(val);
-                setPage(1);
-              }}
-            />
-          </div>
-          <div className="md:col-span-3">
+          {enableCategories ? (
+            <div className="md:col-span-3">
+              <Selector
+                label="Categoría"
+                size="md"
+                width="100%"
+                options={categoryFilterOptions}
+                value={categoryFilter}
+                onChange={(val) => {
+                  setCategoryFilter(val);
+                  setPage(1);
+                }}
+              />
+            </div>
+          ) : null}
+          <div className={enableCategories ? 'md:col-span-3' : 'md:col-span-4'}>
             <Selector
               label="Estado"
               size="md"
@@ -724,6 +732,7 @@ export function AdminProductsPage() {
                     key={product.id}
                     product={product}
                     trackInventory={trackInventory}
+                    enableCategories={enableCategories}
                     isBusy={busyProductId === product.id}
                     isVariantsExpanded={isExpanded}
                     onToggleVariants={handleToggleVariants}
@@ -791,12 +800,14 @@ export function AdminProductsPage() {
         }}
         purpose="form"
         width={540}
+        maxHeight="88dvh"
         padding={5}
       >
         {activeModal?.type === 'form' ? (
           <ProductFormCard
-            key={activeModal.product?.id ?? `new-${categories.length}`}
+            key={activeModal.product?.id ?? `new-${categories.length}-${enableCategories}`}
             categories={categories}
+            enableCategories={enableCategories}
             editingProduct={activeModal.product}
             isSaving={isSavingProduct}
             onSubmit={handleSaveProduct}
@@ -813,7 +824,7 @@ export function AdminProductsPage() {
         }}
         purpose="info"
         width={780}
-        maxHeight="85dvh"
+        maxHeight="88dvh"
         padding={5}
       >
         {modalImagesProduct ? (
@@ -839,6 +850,7 @@ export function AdminProductsPage() {
         }}
         purpose="form"
         width={520}
+        maxHeight="88dvh"
         padding={5}
       >
         {modalDiscountProduct ? (
@@ -860,10 +872,11 @@ export function AdminProductsPage() {
         }}
         purpose="info"
         width={440}
+        maxHeight="88dvh"
         padding={5}
       >
         {activeModal?.type === 'delete' ? (
-          <div className="space-y-4">
+          <div className="max-h-[calc(88dvh-2.5rem)] space-y-4 overflow-y-auto pr-1">
             <div>
               <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-400 uppercase">
                 Confirmación

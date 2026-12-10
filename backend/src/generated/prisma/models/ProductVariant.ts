@@ -72,6 +72,7 @@ export type ProductVariantCountAggregateOutputType = {
   sku: number
   color: number
   size: number
+  attributes: number
   label: number
   priceOverride: number
   applyDiscount: number
@@ -129,6 +130,7 @@ export type ProductVariantCountAggregateInputType = {
   sku?: true
   color?: true
   size?: true
+  attributes?: true
   label?: true
   priceOverride?: true
   applyDiscount?: true
@@ -231,6 +233,7 @@ export type ProductVariantGroupByOutputType = {
   sku: string
   color: string | null
   size: string | null
+  attributes: runtime.JsonValue
   label: string
   priceOverride: number | null
   applyDiscount: boolean
@@ -269,6 +272,7 @@ export type ProductVariantWhereInput = {
   sku?: Prisma.StringFilter<"ProductVariant"> | string
   color?: Prisma.StringNullableFilter<"ProductVariant"> | string | null
   size?: Prisma.StringNullableFilter<"ProductVariant"> | string | null
+  attributes?: Prisma.JsonFilter<"ProductVariant">
   label?: Prisma.StringFilter<"ProductVariant"> | string
   priceOverride?: Prisma.IntNullableFilter<"ProductVariant"> | number | null
   applyDiscount?: Prisma.BoolFilter<"ProductVariant"> | boolean
@@ -286,6 +290,7 @@ export type ProductVariantOrderByWithRelationInput = {
   sku?: Prisma.SortOrder
   color?: Prisma.SortOrderInput | Prisma.SortOrder
   size?: Prisma.SortOrderInput | Prisma.SortOrder
+  attributes?: Prisma.SortOrder
   label?: Prisma.SortOrder
   priceOverride?: Prisma.SortOrderInput | Prisma.SortOrder
   applyDiscount?: Prisma.SortOrder
@@ -306,6 +311,7 @@ export type ProductVariantWhereUniqueInput = Prisma.AtLeast<{
   productId?: Prisma.StringFilter<"ProductVariant"> | string
   color?: Prisma.StringNullableFilter<"ProductVariant"> | string | null
   size?: Prisma.StringNullableFilter<"ProductVariant"> | string | null
+  attributes?: Prisma.JsonFilter<"ProductVariant">
   label?: Prisma.StringFilter<"ProductVariant"> | string
   priceOverride?: Prisma.IntNullableFilter<"ProductVariant"> | number | null
   applyDiscount?: Prisma.BoolFilter<"ProductVariant"> | boolean
@@ -323,6 +329,7 @@ export type ProductVariantOrderByWithAggregationInput = {
   sku?: Prisma.SortOrder
   color?: Prisma.SortOrderInput | Prisma.SortOrder
   size?: Prisma.SortOrderInput | Prisma.SortOrder
+  attributes?: Prisma.SortOrder
   label?: Prisma.SortOrder
   priceOverride?: Prisma.SortOrderInput | Prisma.SortOrder
   applyDiscount?: Prisma.SortOrder
@@ -346,6 +353,7 @@ export type ProductVariantScalarWhereWithAggregatesInput = {
   sku?: Prisma.StringWithAggregatesFilter<"ProductVariant"> | string
   color?: Prisma.StringNullableWithAggregatesFilter<"ProductVariant"> | string | null
   size?: Prisma.StringNullableWithAggregatesFilter<"ProductVariant"> | string | null
+  attributes?: Prisma.JsonWithAggregatesFilter<"ProductVariant">
   label?: Prisma.StringWithAggregatesFilter<"ProductVariant"> | string
   priceOverride?: Prisma.IntNullableWithAggregatesFilter<"ProductVariant"> | number | null
   applyDiscount?: Prisma.BoolWithAggregatesFilter<"ProductVariant"> | boolean
@@ -360,6 +368,7 @@ export type ProductVariantCreateInput = {
   sku: string
   color?: string | null
   size?: string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label: string
   priceOverride?: number | null
   applyDiscount?: boolean
@@ -377,6 +386,7 @@ export type ProductVariantUncheckedCreateInput = {
   sku: string
   color?: string | null
   size?: string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label: string
   priceOverride?: number | null
   applyDiscount?: boolean
@@ -392,6 +402,7 @@ export type ProductVariantUpdateInput = {
   sku?: Prisma.StringFieldUpdateOperationsInput | string
   color?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -409,6 +420,7 @@ export type ProductVariantUncheckedUpdateInput = {
   sku?: Prisma.StringFieldUpdateOperationsInput | string
   color?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -425,6 +437,7 @@ export type ProductVariantCreateManyInput = {
   sku: string
   color?: string | null
   size?: string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label: string
   priceOverride?: number | null
   applyDiscount?: boolean
@@ -439,6 +452,7 @@ export type ProductVariantUpdateManyMutationInput = {
   sku?: Prisma.StringFieldUpdateOperationsInput | string
   color?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -454,6 +468,7 @@ export type ProductVariantUncheckedUpdateManyInput = {
   sku?: Prisma.StringFieldUpdateOperationsInput | string
   color?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -479,6 +494,7 @@ export type ProductVariantCountOrderByAggregateInput = {
   sku?: Prisma.SortOrder
   color?: Prisma.SortOrder
   size?: Prisma.SortOrder
+  attributes?: Prisma.SortOrder
   label?: Prisma.SortOrder
   priceOverride?: Prisma.SortOrder
   applyDiscount?: Prisma.SortOrder
@@ -596,6 +612,7 @@ export type ProductVariantCreateWithoutProductInput = {
   sku: string
   color?: string | null
   size?: string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label: string
   priceOverride?: number | null
   applyDiscount?: boolean
@@ -611,6 +628,7 @@ export type ProductVariantUncheckedCreateWithoutProductInput = {
   sku: string
   color?: string | null
   size?: string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label: string
   priceOverride?: number | null
   applyDiscount?: boolean
@@ -656,6 +674,7 @@ export type ProductVariantScalarWhereInput = {
   sku?: Prisma.StringFilter<"ProductVariant"> | string
   color?: Prisma.StringNullableFilter<"ProductVariant"> | string | null
   size?: Prisma.StringNullableFilter<"ProductVariant"> | string | null
+  attributes?: Prisma.JsonFilter<"ProductVariant">
   label?: Prisma.StringFilter<"ProductVariant"> | string
   priceOverride?: Prisma.IntNullableFilter<"ProductVariant"> | number | null
   applyDiscount?: Prisma.BoolFilter<"ProductVariant"> | boolean
@@ -670,6 +689,7 @@ export type ProductVariantCreateWithoutOrderItemsInput = {
   sku: string
   color?: string | null
   size?: string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label: string
   priceOverride?: number | null
   applyDiscount?: boolean
@@ -686,6 +706,7 @@ export type ProductVariantUncheckedCreateWithoutOrderItemsInput = {
   sku: string
   color?: string | null
   size?: string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label: string
   priceOverride?: number | null
   applyDiscount?: boolean
@@ -716,6 +737,7 @@ export type ProductVariantUpdateWithoutOrderItemsInput = {
   sku?: Prisma.StringFieldUpdateOperationsInput | string
   color?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -732,6 +754,7 @@ export type ProductVariantUncheckedUpdateWithoutOrderItemsInput = {
   sku?: Prisma.StringFieldUpdateOperationsInput | string
   color?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -746,6 +769,7 @@ export type ProductVariantCreateManyProductInput = {
   sku: string
   color?: string | null
   size?: string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label: string
   priceOverride?: number | null
   applyDiscount?: boolean
@@ -760,6 +784,7 @@ export type ProductVariantUpdateWithoutProductInput = {
   sku?: Prisma.StringFieldUpdateOperationsInput | string
   color?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -775,6 +800,7 @@ export type ProductVariantUncheckedUpdateWithoutProductInput = {
   sku?: Prisma.StringFieldUpdateOperationsInput | string
   color?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -790,6 +816,7 @@ export type ProductVariantUncheckedUpdateManyWithoutProductInput = {
   sku?: Prisma.StringFieldUpdateOperationsInput | string
   color?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   size?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attributes?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   label?: Prisma.StringFieldUpdateOperationsInput | string
   priceOverride?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   applyDiscount?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -836,6 +863,7 @@ export type ProductVariantSelect<ExtArgs extends runtime.Types.Extensions.Intern
   sku?: boolean
   color?: boolean
   size?: boolean
+  attributes?: boolean
   label?: boolean
   priceOverride?: boolean
   applyDiscount?: boolean
@@ -854,6 +882,7 @@ export type ProductVariantSelectCreateManyAndReturn<ExtArgs extends runtime.Type
   sku?: boolean
   color?: boolean
   size?: boolean
+  attributes?: boolean
   label?: boolean
   priceOverride?: boolean
   applyDiscount?: boolean
@@ -870,6 +899,7 @@ export type ProductVariantSelectUpdateManyAndReturn<ExtArgs extends runtime.Type
   sku?: boolean
   color?: boolean
   size?: boolean
+  attributes?: boolean
   label?: boolean
   priceOverride?: boolean
   applyDiscount?: boolean
@@ -886,6 +916,7 @@ export type ProductVariantSelectScalar = {
   sku?: boolean
   color?: boolean
   size?: boolean
+  attributes?: boolean
   label?: boolean
   priceOverride?: boolean
   applyDiscount?: boolean
@@ -895,7 +926,7 @@ export type ProductVariantSelectScalar = {
   updatedAt?: boolean
 }
 
-export type ProductVariantOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "productId" | "sku" | "color" | "size" | "label" | "priceOverride" | "applyDiscount" | "stock" | "isActive" | "createdAt" | "updatedAt", ExtArgs["result"]["productVariant"]>
+export type ProductVariantOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "productId" | "sku" | "color" | "size" | "attributes" | "label" | "priceOverride" | "applyDiscount" | "stock" | "isActive" | "createdAt" | "updatedAt", ExtArgs["result"]["productVariant"]>
 export type ProductVariantInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   product?: boolean | Prisma.ProductDefaultArgs<ExtArgs>
   orderItems?: boolean | Prisma.ProductVariant$orderItemsArgs<ExtArgs>
@@ -920,6 +951,7 @@ export type $ProductVariantPayload<ExtArgs extends runtime.Types.Extensions.Inte
     sku: string
     color: string | null
     size: string | null
+    attributes: runtime.JsonValue
     label: string
     priceOverride: number | null
     applyDiscount: boolean
@@ -1357,6 +1389,7 @@ export interface ProductVariantFieldRefs {
   readonly sku: Prisma.FieldRef<"ProductVariant", 'String'>
   readonly color: Prisma.FieldRef<"ProductVariant", 'String'>
   readonly size: Prisma.FieldRef<"ProductVariant", 'String'>
+  readonly attributes: Prisma.FieldRef<"ProductVariant", 'Json'>
   readonly label: Prisma.FieldRef<"ProductVariant", 'String'>
   readonly priceOverride: Prisma.FieldRef<"ProductVariant", 'Int'>
   readonly applyDiscount: Prisma.FieldRef<"ProductVariant", 'Boolean'>
