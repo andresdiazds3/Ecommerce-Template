@@ -1,167 +1,157 @@
 # Horizon Commerce Core
 
-Plantilla base de comercio electrónico modular con backend 100% reutilizable, escaparate adaptable por marca, doble embudo de conversión (**Mercado Pago Checkout Pro + Transferencia Bancaria con cierre asistido por WhatsApp**) y arquitectura de despliegue portable (**Fase 1: Cloudflare Pages/R2 + PaaS** $\rightarrow$ **Fase 2: VPS Docker multi-cliente**).
+Plataforma de comercio electrónico modular con **backend 100% reutilizable**, escaparate adaptable por marca de estética monocromática editorial, **triple embudo de pago configurable** (**Mercado Pago Checkout Pro Orders API**, **Transferencia Bancaria + WhatsApp** y **Pago Contraentrega**), inventario con garantías **ACID** en PostgreSQL y arquitectura de despliegue portable (**Cloudflare Pages + R2 + Railway/Docker**).
 
 ---
 
-## Stack Tecnológico y Dependencias
+## Características Principales
 
-El repositorio mantiene `backend/` y `frontend/` como aplicaciones autocontenidas para simplificar los builds independientes en **Cloudflare Pages** (frontend) y **Railway / Render / Docker** (backend).
+### Escaparate Público (Mobile-First 360px+)
+- **Portada insignia:** Hero full-bleed en negro puro con monograma geométrico animado y transición *sticky overlay* hacia el catálogo.
+- **Catálogo y Ofertas:** Búsqueda con debounce, filtros por categoría, ordenamiento, filtro dedicado de ofertas (`?onSale=true`), tarjetas editoriales con swatches de color interactivos y paginación.
+- **Detalle de producto:** Galería sincronizada por color de variante, selector de tallas/colores, precios dinámicos en **COP** (pesos colombianos enteros sin decimales) y disponibilidad en tiempo real.
+- **Carrito persistente y Guest Checkout:** Carrito en Zustand + `localStorage` con `CartDrawer` y `/carrito`. Permite comprar sin crear cuenta; al registrarse y verificar el correo (OTP 15 min), se vinculan automáticamente los pedidos previos en **Mis Pedidos**.
+- **Nuestra Historia (`/nosotros`):** Página institucional parametrizable desde `store.config.ts`.
 
-### Backend (`backend/package.json`)
+### Embudo de Pago y Reglas de Negocio (100% Server-Side)
+- **Mercado Pago Checkout Pro (Orders API `/v1/orders`):**
+  - Reserva atómica temporal de inventario por **10 minutos (`PT10M`)**, liberación instantánea al reintentar el mismo comprador, anulación automática de enlaces anteriores y limpieza perezosa de reservas vencidas compatible con entornos Serverless/PaaS.
+  - Webhooks (`/api/webhooks/mercadopago`) con verificación **HMAC-SHA256** (`crypto.timingSafeEqual`), ventana anti-replay, confirmación servidor-a-servidor (`GET /v1/orders/{id}`), idempotencia en `WebhookEvent` y red de seguridad `PAID_OUT_OF_STOCK`.
+- **Transferencia Bancaria + WhatsApp:** Crea orden `PENDING_TRANSFER` con reserva atómica de stock y permite al administrador contactar al cliente en **1 clic** vía WhatsApp (`+57`) con plantilla editable.
+- **Pago Contraentrega (`CASH_ON_DELIVERY`):** Activable/desactivable desde `/admin/configuracion` con reserva atómica de inventario.
+- **Idempotencia en Checkout:** Cabecera `Idempotency-Key`, *in-flight coalescing* y bloqueo síncrono en frontend para evitar cobros o pedidos duplicados.
 
-| Dependencia | Tipo | Propósito |
-| :--- | :--- | :--- |
-| `express` | Producción | Framework HTTP para la API REST y recepción de Webhooks. |
-| `cors` | Producción | Control de orígenes permitidos (Cloudflare Pages / desarrollo local). |
-| `helmet` | Producción | Cabeceras HTTP de seguridad estándar. |
-| `express-rate-limit` | Producción | Protección contra fuerza bruta en login, registro y recuperación de contraseña. |
-| `morgan` | Producción | Registro (logging) de peticiones HTTP. |
-| `dotenv` | Producción | Carga de variables de entorno desde `.env` en local. |
-| `zod` | Producción | Validación estricta de variables de entorno y DTOs (`body`, `params`, `query`). |
-| `@prisma/client` | Producción | Cliente ORM tipado para PostgreSQL 16 con soporte de transacciones ACID. |
-| `jsonwebtoken` | Producción | Emisión y verificación de tokens JWT para sesiones `CUSTOMER` y `ADMIN`. |
-| `bcryptjs` | Producción | Hashing seguro de contraseñas. |
-| `mercadopago` | Producción | SDK oficial para Checkout Pro y consulta oficial de pagos (`GET /v1/payments/{id}`). |
-| `@aws-sdk/client-s3` | Producción | Cliente compatible con S3 para gestión multimedia en **Cloudflare R2**. |
-| `multer` | Producción | Recepción en memoria de imágenes (`multipart/form-data`) antes de validar y subir a R2. |
-| `prisma` | Desarrollo | CLI de migraciones (`prisma migrate dev / deploy`) y generación del cliente. |
-| `typescript` / `tsx` | Desarrollo | Compilación estricta y ejecución en caliente en desarrollo. |
-| `eslint` / `typescript-eslint` | Desarrollo | Linter y reglas estáticas de calidad de código. |
-
-> **Nota sobre correos:** El cliente de correo (Resend / SMTP / Brevo) se integrará posteriormente a través de la interfaz `IEmailProvider` en `backend/src/shared/providers/email/` sin modificar la lógica de negocio.
+### Panel Administrativo (`/admin`)
+- **RBAC estricto:** Registro público restringido exclusivamente a `CUSTOMER`. Gestión de cuentas `ADMIN` únicamente por otro administrador autenticado.
+- **Productos, Variantes e Inventario:** CRUD completo, variantes con SKU único, precio propio opcional, control de stock atómico (`CHECK (stock >= 0)`), descuentos por porcentaje o precio promocional (globales o por variante) con interruptor rápido `isOnSale`.
+- **Multimedia en Cloudflare R2:** Subida de imágenes optimizadas automáticamente a **WebP** con `sharp` y asociación por color.
+- **Gestión de Pedidos:** KPIs filtrables, búsqueda, trazabilidad de pagos, contacto directo por WhatsApp, ciclo logístico (`PAID → PREPARING → SHIPPED → DELIVERED`) y restauración atómica de stock al cancelar.
+- **Configuración Dinámica (`/admin/configuracion`):** Nombre de tienda, ciudad sede, tarifas de envío (`FLAT_NATIONAL`, `LOCAL_AND_NATIONAL`, `FREE_ALL`), umbral de envío gratis, control de inventario, métodos de pago activos, plantillas de mensajes y correo de notificaciones.
 
 ---
 
-### Frontend (`frontend/package.json`)
+## Stack Tecnológico
 
-| Dependencia | Tipo | Propósito |
-| :--- | :--- | :--- |
-| `react` / `react-dom` | Producción | Librería principal de interfaz de usuario SPA. |
-| `react-router-dom` | Producción | Enrutamiento del escaparate, cuentas de cliente y panel administrativo. |
-| `zustand` | Producción | Estado global ligero (carrito persistente en `localStorage` y sesión JWT). |
-| `axios` | Producción | Cliente HTTP con interceptores para inyectar JWT y gestionar respuestas `401`. |
-| `zod` | Producción | Validación de formularios en cliente (checkout, WhatsApp `+57`, auth, admin). |
-| `lucide-react` | Producción | Íconos SVG ligeros para escaparate y panel admin. |
-| `vite` / `@vitejs/plugin-react` | Desarrollo | Bundler rápido para compilar activos estáticos hacia Cloudflare Pages. |
-| `tailwindcss` / `@tailwindcss/vite` | Desarrollo | Tailwind CSS v4 para diseño responsive *mobile-first*. |
-| `typescript` / `@types/*` | Desarrollo | Tipado estricto de componentes, DTOs y estado. |
-| `eslint` + plugins React/TS | Desarrollo | Linter para React Hooks, Fast Refresh y TypeScript. |
+### Backend (`backend/`)
+- **Runtime & HTTP:** Node.js, TypeScript estricto, Express, Helmet, CORS, `express-rate-limit`, Morgan.
+- **Datos & Validación:** PostgreSQL 16, Prisma 7 (transacciones ACID), Zod.
+- **Seguridad & Auth:** JWT (`jsonwebtoken`), `bcryptjs`, tokens OTP y de recuperación hasheados, sanitización de logs (`CWE-117`).
+- **Providers Desacoplados (`src/shared/providers/`):**
+  - **Pagos (`IPaymentProvider`):** Mercado Pago Orders API (`/v1/orders`).
+  - **Almacenamiento (`IStorageProvider`):** Cloudflare R2 (`@aws-sdk/client-s3`) + `multer` + `sharp` (WebP).
+  - **Correos (`IEmailProvider`):** Amazon SES v2 (`@aws-sdk/client-sesv2`) / Console en desarrollo.
+- **Calidad & Testing:** Vitest, ESLint (`typescript-eslint`).
+
+### Frontend (`frontend/`)
+- **Core:** React 19, TypeScript estricto, Vite, React Router DOM.
+- **UI & Estilos:** **Meta Astryx (`@astryxdesign/core`)**, Tailwind CSS v4 (*mobile-first*), Lucide Icons, identidad monocromática personalizada en `src/index.css`.
+- **Estado & Red:** Zustand, Axios (`httpClient` con interceptores JWT), Zod.
 
 ---
 
-## Arquitectura del Backend
-
-El backend sigue una **Arquitectura Modular por Dominio con Capas Internas e Inyección de Dependencias Manual (Constructor Injection)**.
+## Arquitectura del Repositorio
 
 ```text
-backend/
-├── prisma/
-│   ├── migrations/                   # Historial de migraciones SQL versionado en Git
-│   ├── schema.prisma                 # Esquema relacional PostgreSQL 16 (ACID, stock >= 0)
-│   └── seed.ts                       # Creación controlada del primer ADMIN y datos iniciales
-└── src/
-    ├── config/                       # Validación y tipado de variables de entorno (.env con Zod)
-    ├── shared/                       # Código transversal e infraestructura desacoplada
-    │   ├── db/                       # Singleton de PrismaClient y tipo DbClient (transacciones)
-    │   ├── errors/                   # Clase AppError y errores HTTP estandarizados
-    │   ├── middlewares/              # auth (JWT), requireRole (RBAC), validate (Zod), rateLimit, errorHandler
-    │   ├── providers/                # Adaptadores hacia servicios externos detrás de interfaces
-    │   │   ├── email/                # Contrato IEmailProvider + implementación concreta (Console / Resend / SMTP)
-    │   │   ├── storage/              # Contrato IStorageProvider + implementación Cloudflare R2
-    │   │   └── payments/             # Integración Mercado Pago (Checkout Pro y consulta de pagos)
-    │   └── utils/                    # Funciones puras (calculateEffectivePrice, HMAC-SHA256, slugs)
-    └── modules/                      # Dominios de negocio autocontenidos
-        ├── health/                   # Endpoint GET /health para monitoreo 24/7
-        ├── auth/                     # Registro CUSTOMER, OTP email, Login, Forgot/Reset Password
-        ├── admin-users/              # Creación y desactivación exclusiva de administradores
-        ├── categories/               # CRUD de categorías con slug único y soft-deactivate
-        ├── products/                 # Productos, variantes, stock, descuentos simples e imágenes R2
-        ├── orders/                   # Checkout MP, Transferencia Bancaria, Mis Pedidos y gestión Admin
-        └── webhooks/                 # Receptor Mercado Pago con firma HMAC-SHA256 e idempotencia
+.
+├── backend/
+│   ├── prisma/                       # schema.prisma, migraciones SQL y seed.ts
+│   ├── src/
+│   │   ├── config/                   # Validación de variables de entorno con Zod
+│   │   ├── shared/                   # db, errors (AppError), middlewares, providers (R2, MP, SES), utils
+│   │   └── modules/                  # Dominios modulares (*.dto, *.repository, *.service, *.controller, *.container, *.routes)
+│   │       ├── admin-users/
+│   │       ├── auth/
+│   │       ├── categories/
+│   │       ├── health/
+│   │       ├── orders/
+│   │       ├── products/
+│   │       ├── store-settings/
+│   │       └── webhooks/
+│   ├── Dockerfile
+│   └── railway.json
+├── frontend/
+│   ├── public/                       # Logo, favicon, robots.txt, sitemap.xml
+│   └── src/
+│       ├── app/                      # router.tsx y guards (ProtectedRoute, AdminRoute)
+│       ├── config/                   # store.config.ts (identidad de marca)
+│       ├── layouts/                  # StoreLayout, AdminLayout, AuthLayout
+│       ├── shared/                   # httpClient, componentes UI (BrandMark, HorizonMarkSvg, StatusTag), utils
+│       └── features/                 # about, admin, auth, cart, catalog, checkout, orders
+├── docs/                             # Contexto de proyecto y progreso (PROJECT_CONTEXT.md)
+├── docker-compose.yml                # PostgreSQL 16 local (puerto 5433)
+└── AGENTS.md                         # Convenciones de arquitectura y seguridad
 ```
-
-### Estructura interna de cada módulo (`src/modules/<modulo>/`)
-
-Cada módulo encapsula sus propias capas:
-
-* **`*.dto.ts`:** Esquemas Zod de entrada/salida y tipos TypeScript inferidos (`z.infer`).
-* **`*.repository.ts`:** Único punto que consulta PostgreSQL vía Prisma. Sus métodos aceptan un parámetro opcional `tx?: Prisma.TransactionClient` para participar en transacciones ACID (`prisma.$transaction`).
-* **`*.service.ts`:** Lógica de negocio pura (reglas de stock, recálculo server-side, máquina de estados). Recibe sus `repositories` y `providers` por constructor (Inyección de Dependencias).
-* **`*.controller.ts`:** Traduce peticiones HTTP (`req`) hacia el `service` y devuelve respuestas JSON (`res`). No contiene lógica de negocio.
-* **`*.container.ts`:** Ensambla e inyecta las dependencias reales del módulo (repositorios + providers $\rightarrow$ service $\rightarrow$ controller).
-* **`*.routes.ts`:** Registra endpoints en Express conectando middlewares (`auth`, `requireRole`, `validate`) y el `controller`.
-
-### ¿Cómo funcionan `providers/` y la Inyección de Dependencias?
-
-Un **provider** es una capa adaptadora que aísla un servicio externo (correo, Cloudflare R2, Mercado Pago) detrás de una **interfaz TypeScript**. Así el negocio nunca depende de una librería concreta:
-
-```ts
-// 1. Contrato en shared/providers/email/email.interface.ts
-export interface IEmailProvider {
-  sendVerificationOtp(to: string, otp: string): Promise<void>;
-  sendPasswordReset(to: string, resetUrl: string): Promise<void>;
-  sendOrderConfirmation(to: string, orderSummary: OrderEmailData): Promise<void>;
-}
-
-// 2. Implementación temporal (Console) o real (Resend / SMTP)
-export class ConsoleEmailProvider implements IEmailProvider {
-  async sendVerificationOtp(to: string, otp: string) {
-    console.log(`[EMAIL DEV] OTP para ${to}: ${otp}`);
-  }
-  // ...
-}
-
-// 3. El servicio solo conoce la interfaz (Inyección por constructor)
-export class AuthService {
-  constructor(
-    private readonly authRepo: AuthRepository,
-    private readonly emailProvider: IEmailProvider
-  ) {}
-}
-```
-
-Cuando elijas el cliente de correo definitivo, solo creas una nueva clase que implemente `IEmailProvider` y cambias una sola línea en el `container`.
 
 ---
 
-## Arquitectura del Frontend
+## Inicio Rápido en Local
 
-El frontend sigue una arquitectura **Feature-Based**, diseñada para reutilizar toda la lógica de comercio y facilitar la personalización visual por cada cliente de Horizon.
+### Requisitos previos
+- **Node.js** 20+
+- **Docker** y **Docker Compose** (para PostgreSQL 16 local)
 
-```text
-frontend/
-├── public/                           # Activos estáticos públicos (favicon, robots.txt, OG image)
-└── src/
-    ├── app/                          # Núcleo de la aplicación y enrutamiento
-    │   └── guards/                   # ProtectedRoute (sesión verificada) y AdminRoute (rol ADMIN)
-    ├── config/                       # Configuración central de marca (nombre, WhatsApp, bancos, envíos, SEO)
-    ├── layouts/                      # Marcos visuales persistentes (StoreLayout, AuthLayout, AdminLayout)
-    ├── shared/                       # Elementos reutilizables entre todas las features
-    │   ├── api/                      # Cliente Axios configurado + interceptores JWT
-    │   ├── components/
-    │   │   └── ui/                   # Componentes base (Button, Input, Modal, Badge, Spinner)
-    │   ├── hooks/                    # Custom hooks genéricos (debounce, media queries, etc.)
-    │   ├── types/                    # Tipos globales (PaginatedResponse, ApiError)
-    │   └── utils/                    # formatCurrency (COP), calculateEffectivePrice, buildWhatsAppOrderLink
-    └── features/                     # Módulos funcionales autocontenidos
-        ├── auth/                     # api/, components/, dto/, pages/ (Login, Register, Verify, Reset), store/
-        ├── catalog/                  # api/, components/ (ProductCard, Gallery), dto/, pages/ (Home, Catalog, Detail)
-        ├── about/                    # pages/ (AboutUsPage: "Nuestra Historia / Sobre Nosotros")
-        ├── cart/                     # components/ (CartDrawer), pages/ (CartPage), store/ (Zustand + localStorage)
-        ├── checkout/                 # api/, components/, dto/, pages/ (CheckoutPage, CheckoutResultPage)
-        ├── orders/                   # api/, components/, dto/, pages/ (MyOrdersPage con historial guest vinculado)
-        └── admin/                    # Panel administrativo privado por sub-dominios
-            ├── categories/           # CRUD de categorías
-            ├── products/             # CRUD de productos, variantes, descuentos 1 clic e ImageUploader (R2)
-            ├── orders/               # Listado, filtros, OrderDetailDrawer y botón "Contactar por WhatsApp"
-            └── users/                # Gestión exclusiva de cuentas ADMIN
+### 1. Levantar la base de datos local
+```bash
+docker compose up -d
+```
+PostgreSQL 16 quedará disponible en `127.0.0.1:5433`.
+
+### 2. Configurar variables de entorno
+Copia los archivos de ejemplo y completa tus credenciales locales:
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
 ```
 
-### ¿Qué hace cada capa del Frontend?
+### 3. Instalar dependencias, migrar y sembrar datos iniciales
+```bash
+npm --prefix backend install
+npm --prefix backend run prisma:deploy
+npm --prefix backend run prisma:seed
 
-* **`app/` y `app/guards/`:** Centralizan el árbol de rutas (`router.tsx`) y bloquean el acceso a pantallas privadas según el estado de sesión (`ProtectedRoute` para `/mis-pedidos`, `AdminRoute` para `/admin/*`).
-* **`config/`:** Centraliza la identidad del comercio (nombre, teléfono WhatsApp, datos bancarios para transferencias y tarifas de envío) para instanciar nuevas tiendas sin tocar lógica.
-* **`layouts/`:** Estructuras visuales compartidas (`StoreLayout` con Navbar, Footer y `CartDrawer`; `AdminLayout` con barra lateral; `AuthLayout` minimalista).
-* **`shared/`:** Infraestructura UI y utilidades comunes (instancia Axios con JWT, componentes UI atómicos, formateador de pesos colombianos y constructor de enlace `https://wa.me/...`).
-* **`features/`:** Cada funcionalidad de negocio agrupa sus propias llamadas HTTP (`api/`), validaciones/tipos (`dto/`), componentes visuales (`components/`), pantallas (`pages/`) y estado local (`store/`).
+npm --prefix frontend install
+```
+
+### 4. Ejecutar en modo desarrollo
+En terminales separadas:
+```bash
+# Backend API (http://localhost:4000)
+npm --prefix backend run dev
+
+# Frontend SPA (http://localhost:5173)
+npm --prefix frontend run dev
+```
+
+---
+
+## Comandos de Verificación
+
+### Backend
+```bash
+npm --prefix backend run test
+npm --prefix backend run typecheck
+npm --prefix backend run lint
+npm --prefix backend run build
+```
+
+### Frontend
+```bash
+npm --prefix frontend run typecheck
+npm --prefix frontend run lint
+npm --prefix frontend run build
+```
+
+---
+
+## Despliegue en Producción
+
+### Frontend — Cloudflare Pages
+- **Root directory:** `frontend`
+- **Build command:** `npm run build`
+- **Build output directory:** `dist`
+- **Variables de entorno:** `VITE_API_URL`, `VITE_STORE_NAME`, `VITE_STORE_WHATSAPP`, `VITE_STORE_CITY`
+
+### Backend — Railway / Docker
+- Empaquetado mediante `backend/Dockerfile` y `backend/railway.json`.
+- Ejecuta automáticamente migraciones Prisma (`prisma migrate deploy`) y expone `GET /health` para monitoreo continuo.
+- Las imágenes de catálogo se almacenan exclusivamente en **Cloudflare R2** (sin disco local efímero).
