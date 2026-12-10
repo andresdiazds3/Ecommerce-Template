@@ -98,7 +98,8 @@ async function listBackupKeys(client: S3Client, bucketName: string): Promise<str
 async function main() {
   const startedAt = Date.now();
   const { client, bucketName, encryptionKey } = resolveBackupR2Config();
-  const tempFile = path.join(os.tmpdir(), `horizon-backup-${Date.now()}.dump`);
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'horizon-backup-'));
+  const tempFile = path.join(tempDir, 'backup.dump');
 
   try {
     console.info('[BACKUP] Generando dump de PostgreSQL...');
@@ -142,7 +143,7 @@ async function main() {
       `[BACKUP] Completado en ${elapsedSec}s. Tamaño cifrado: ${encryptedPayload.length} bytes. Eliminados por retención (7d/4s/3m): ${expiredKeys.length}.`,
     );
   } finally {
-    await fs.rm(tempFile, { force: true }).catch(() => {});
+    await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
   }
 }
 

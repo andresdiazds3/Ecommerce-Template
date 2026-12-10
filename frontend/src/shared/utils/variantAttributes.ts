@@ -9,6 +9,12 @@ export function isColorAxisName(axis: string): boolean {
   return /^color(es)?$/i.test(axis.trim());
 }
 
+const FORBIDDEN_ATTRIBUTE_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
+
 /**
  * Devuelve el mapa normalizado `{ [eje]: valor }` de una variante,
  * manteniendo retrocompatibilidad con variantes creadas solo con `color` / `size`.
@@ -16,24 +22,24 @@ export function isColorAxisName(axis: string): boolean {
 export function getVariantAttributeMap(
   variant: VariantAttributeSource,
 ): Record<string, string> {
-  const result: Record<string, string> = {};
+  const entries = new Map<string, string>();
 
   if (variant.attributes && typeof variant.attributes === 'object') {
     for (const [rawKey, rawValue] of Object.entries(variant.attributes)) {
       const key = rawKey.trim();
       const value = typeof rawValue === 'string' ? rawValue.trim() : '';
-      if (key && value) {
-        result[key] = value;
+      if (key && value && !FORBIDDEN_ATTRIBUTE_KEYS.has(key.toLowerCase())) {
+        entries.set(key, value);
       }
     }
   }
 
-  if (Object.keys(result).length === 0) {
-    if (variant.color?.trim()) result.Color = variant.color.trim();
-    if (variant.size?.trim()) result.Talla = variant.size.trim();
+  if (entries.size === 0) {
+    if (variant.color?.trim()) entries.set('Color', variant.color.trim());
+    if (variant.size?.trim()) entries.set('Talla', variant.size.trim());
   }
 
-  return result;
+  return Object.fromEntries(entries);
 }
 
 /** Obtiene el valor de un eje específico en la variante (insensible a mayúsculas). */

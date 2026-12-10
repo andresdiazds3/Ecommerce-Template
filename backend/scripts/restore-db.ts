@@ -133,7 +133,8 @@ async function main() {
   const startedAt = Date.now();
   const { client, bucketName, encryptionKey } = resolveRestoreConfig();
   const objectKey = keyArg ?? (await resolveLatestBackupKey(client, bucketName));
-  const tempFile = path.join(os.tmpdir(), `horizon-restore-${Date.now()}.dump`);
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'horizon-restore-'));
+  const tempFile = path.join(tempDir, 'backup.dump');
 
   try {
     console.info(`[RESTORE] Descargando respaldo ${objectKey}...`);
@@ -150,7 +151,7 @@ async function main() {
 
     const encryptedBytes = Buffer.from(await response.Body.transformToByteArray());
     const plainDump = decryptBackupBuffer(encryptedBytes, encryptionKey);
-    await fs.writeFile(tempFile, plainDump);
+    await fs.writeFile(tempFile, plainDump, { mode: 0o600, flag: 'wx' });
 
     console.info('[RESTORE] Ejecutando pg_restore...');
     await runBinary('pg_restore', [
@@ -166,7 +167,7 @@ async function main() {
     const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(2);
     console.info(`[RESTORE] Base restaurada exitosamente en ${elapsedSec}s.`);
   } finally {
-    await fs.rm(tempFile, { force: true }).catch(() => {});
+    await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
   }
 }
 

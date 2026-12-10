@@ -31,23 +31,29 @@ const priceCopSchema = z
   .min(100, 'El precio mínimo es $100 COP')
   .max(1_000_000_000, 'El precio supera el límite permitido');
 
+const FORBIDDEN_ATTRIBUTE_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
+
+const safeAttributeKeySchema = z
+  .string()
+  .trim()
+  .min(1, 'El nombre del atributo no puede estar vacío')
+  .max(40, 'El nombre del atributo no puede superar los 40 caracteres')
+  .refine(
+    (key) => !FORBIDDEN_ATTRIBUTE_KEYS.has(key.toLowerCase()),
+    'Nombre de atributo no permitido',
+  );
+
 const variantAxesSchema = z
-  .array(
-    z
-      .string()
-      .trim()
-      .min(1, 'El nombre del atributo no puede estar vacío')
-      .max(40, 'El nombre del atributo no puede superar los 40 caracteres'),
-  )
+  .array(safeAttributeKeySchema)
   .max(3, 'Puedes definir máximo 3 atributos por producto');
 
 const variantAttributesSchema = z
   .record(
-    z
-      .string()
-      .trim()
-      .min(1, 'El nombre del atributo no puede estar vacío')
-      .max(40, 'El nombre del atributo no puede superar los 40 caracteres'),
+    safeAttributeKeySchema,
     z
       .string()
       .trim()

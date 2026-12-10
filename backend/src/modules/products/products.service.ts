@@ -31,6 +31,11 @@ import type {
 import type { ProductsRepository } from './products.repository.js';
 
 const MAX_PRODUCT_IMAGES = 10;
+const FORBIDDEN_ATTRIBUTE_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
 
 export class ProductsService {
   constructor(
@@ -227,30 +232,37 @@ export class ProductsService {
     for (const [rawKey, rawValue] of Object.entries(dto.attributes ?? {})) {
       const key = rawKey.trim();
       const value = rawValue.trim();
-      if (key && value) {
+      if (key && value && !FORBIDDEN_ATTRIBUTE_KEYS.has(key.toLowerCase())) {
         rawEntries.push([key, value]);
       }
     }
 
-    // Ordena las claves según `productAxes` para garantizar que `label` sea 100% determinista
-    const attributes: Record<string, string> = {};
+    // Usa Map + Object.fromEntries para evitar escritura dinámica sobre objetos (CWE-915 / Prototype Pollution)
+    // y ordena las claves según `productAxes` para garantizar que `label` sea 100% determinista.
+    const attributeMap = new Map<string, string>();
     const consumedKeys = new Set<string>();
     for (const axis of productAxes) {
       const canonicalAxis = axis.trim();
-      if (!canonicalAxis) continue;
+      if (
+        !canonicalAxis ||
+        FORBIDDEN_ATTRIBUTE_KEYS.has(canonicalAxis.toLowerCase())
+      ) {
+        continue;
+      }
       const found = rawEntries.find(
         ([k]) => k.toLowerCase() === canonicalAxis.toLowerCase(),
       );
       if (found) {
-        attributes[canonicalAxis] = found[1];
+        attributeMap.set(canonicalAxis, found[1]);
         consumedKeys.add(found[0].toLowerCase());
       }
     }
     for (const [key, value] of rawEntries) {
       if (!consumedKeys.has(key.toLowerCase())) {
-        attributes[key] = value;
+        attributeMap.set(key, value);
       }
     }
+    const attributes: Record<string, string> = Object.fromEntries(attributeMap);
 
     const attrColorEntry = Object.entries(attributes).find(([key]) =>
       /^color(es)?$/i.test(key),
