@@ -2,7 +2,7 @@ import { ArrowUpRight, Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { Reveal } from '@/components/Reveal';
 import type { SolutionId } from '@/components/SolutionsShowcase';
-import { buildWhatsAppUrl, horizonConfig } from '@/config/horizon.config';
+import { horizonConfig } from '@/config/horizon.config';
 
 interface ContactSectionProps {
   selectedTopic: SolutionId;
@@ -33,7 +33,8 @@ export function ContactSection({
 }: ContactSectionProps) {
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [copiedEmail, setCopiedEmail] = useState(false);
+  const [copiedMessage, setCopiedMessage] = useState(false);
 
   const currentTopic =
     TOPICS.find((item) => item.id === selectedTopic) ?? TOPICS[0];
@@ -49,15 +50,23 @@ export function ContactSection({
     .filter(Boolean)
     .join(' ');
 
-  const whatsappHref = buildWhatsAppUrl(composedMessage);
-
   async function handleCopyEmail() {
     try {
       await navigator.clipboard.writeText(horizonConfig.contactEmail);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      setCopiedEmail(true);
+      window.setTimeout(() => setCopiedEmail(false), 2000);
     } catch {
       // Fallback silencioso si el navegador bloquea el portapapeles
+    }
+  }
+
+  function handleInstagramClick() {
+    try {
+      void navigator.clipboard.writeText(composedMessage);
+      setCopiedMessage(true);
+      window.setTimeout(() => setCopiedMessage(false), 3200);
+    } catch {
+      // Fallback silencioso
     }
   }
 
@@ -96,7 +105,7 @@ export function ContactSection({
                 onClick={handleCopyEmail}
                 className="inline-flex items-center gap-1 rounded-[3px] border border-zinc-200 px-2 py-1 font-mono text-[10px] text-zinc-600 transition-colors hover:border-zinc-950 hover:text-zinc-950"
               >
-                {copied ? (
+                {copiedEmail ? (
                   <>
                     <Check className="h-3 w-3" />
                     Copiado
@@ -177,15 +186,18 @@ export function ContactSection({
 
             <div className="flex flex-col justify-between gap-4 border-t border-zinc-200 pt-5 sm:flex-row sm:items-center">
               <p className="font-mono text-[11px] text-zinc-400">
-                Respuesta directa por WhatsApp · {horizonConfig.location}
+                {copiedMessage
+                  ? 'Mensaje copiado · Pégalo en el DM de Instagram'
+                  : `DM directo en Instagram · @${horizonConfig.instagramHandle}`}
               </p>
               <a
-                href={whatsappHref}
+                href={horizonConfig.instagramDmUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={handleInstagramClick}
                 className="group inline-flex h-11 items-center justify-center gap-2 rounded-[4px] bg-zinc-950 px-5 text-sm font-medium text-white transition-colors hover:bg-zinc-800"
               >
-                <span>Iniciar conversación</span>
+                <span>Escribir por Instagram</span>
                 <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </a>
             </div>
