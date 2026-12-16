@@ -85,20 +85,11 @@ export function HeroSection() {
           />
         </motion.div>
 
-        <motion.p
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.65, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-          className="mt-5 font-mono text-[11px] font-medium tracking-[0.34em] text-zinc-400 uppercase"
-        >
-          Horizon · Ingeniería de Software
-        </motion.p>
-
         <motion.h1
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.75, delay: 0.24, ease: [0.22, 1, 0.36, 1] }}
-          className="mt-5 text-balance text-3xl font-medium tracking-[-0.03em] text-white sm:text-5xl sm:leading-[1.08] lg:text-[3.5rem]"
+          transition={{ duration: 0.75, delay: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          className="mt-7 text-balance text-3xl font-medium tracking-[-0.03em] text-white sm:text-5xl sm:leading-[1.08] lg:text-[3.5rem]"
         >
           Construimos software a la medida y comercio digital sin ruido.
         </motion.h1>
