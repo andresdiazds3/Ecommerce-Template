@@ -6,8 +6,8 @@ export const horizonConfig = {
   brandName: 'HORIZON',
   tagline: 'Software a la medida, Commerce & ERP',
   location: 'Colombia',
-  whatsappNumber: '573000000000',
-  contactEmail: 'hola@horizon.co',
+  whatsappNumber: '573123177113',
+  contactEmail: 'horizonvalley.info@gmail.com',
 } as const;
 
 export function buildWhatsAppUrl(message: string): string {
