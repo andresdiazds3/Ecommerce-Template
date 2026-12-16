@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #000000;
+    color: #09090b;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    overflow-x: clip;
+  }
+}
+
+/* ==========================================================================
+   Animaciones arquitectónicas monocromáticas de Horizon (GPU-aceleradas)
+   ========================================================================== */
+@keyframes hz-grid-drift {
+  0% {
+    background-position: 0 0, 0 0;
+  }
+  100% {
+    background-position: 56px 56px, 56px 56px;
+  }
+}
+
+@keyframes hz-scan-vertical {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.45;
+  }
+  82% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(420%);
+    opacity: 0;
+  }
+}
+
+@keyframes hz-h-trace {
+  0% {
+    stroke-dashoffset: 1100;
+    opacity: 0.2;
+  }
+  50% {
+    stroke-dashoffset: 0;
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: -1100;
+    opacity: 0.2;
+  }
+}
+
+@keyframes hz-h-breathe {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+    filter: drop-shadow(0 0 24px rgba(255, 255, 255, 0.1));
+  }
+  50% {
+    transform: translateY(-4px) scale(1.012);
+    filter: drop-shadow(0 0 40px rgba(255, 255, 255, 0.2));
+  }
+}
+
+.hz-hero-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.048) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.048) 1px, transparent 1px);
+  background-size: 56px 56px;
+  animation: hz-grid-drift 22s linear infinite;
+}
+
+.hz-hero-scanline {
+  animation: hz-scan-vertical 8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.hz-hero-mark-float {
+  animation: hz-h-breathe 6.5s ease-in-out infinite;
+}
+
+.hz-hero-mark-trace path {
+  stroke-dasharray: 280 820;
+  stroke-dashoffset: 1100;
+  animation: hz-h-trace 5.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hz-hero-grid,
+  .hz-hero-scanline,
+  .hz-hero-mark-float,
+  .hz-hero-mark-trace path {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
